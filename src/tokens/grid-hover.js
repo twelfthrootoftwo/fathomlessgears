@@ -275,7 +275,6 @@ export class GridHoverHUD extends HLMApplication {
 		Hooks.on("closeApplicationV2", (app) => {
 			if (app !== game.gridHover) clearGrid();
 		});
-		Hooks.on("closeActorSheet", () => clearGrid());
 		Hooks.on("updateActor", (...args) => refreshGrid(...args));
 		Hooks.on("updateActiveEffect", (condition) =>
 			refreshGrid(condition.parent)

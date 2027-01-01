@@ -106,6 +106,8 @@ export class TokenDropHandler {
 		if (!token) return;
 		const item = await fromUuid(data.uuid);
 		const actor = token.actor;
+		//A card dragged off a sheet onto its own token is not a new item
+		if (item.parent === actor) return;
 
 		if (actor.itemsManager.canDropItem(item)) {
 			actor.itemsManager.receiveDrop(item, data);
