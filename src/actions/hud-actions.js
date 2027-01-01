@@ -104,32 +104,18 @@ export class HUDActionCollection {
 
 					if (!originalToken.isLinked) {
 						setTimeout(async () => {
-							//Both flags must actually be saved before transferEffects
-							//reads them to find the paired actor - setFlag()'s update
-							//doesn't apply locally until the server round trip
-							//completes, so firing the transfer loop right after an
-							//un-awaited setFlag() races it and silently finds no
-							//paired actor every time.
-							await Promise.all([
-								createdToken.actor.setFlag(
-									"fathomlessgears",
-									"originalActorReference",
-									originalToken.actor.uuid
-								),
-								originalToken.actor.setFlag(
-									"fathomlessgears",
-									"ballastActorReference",
-									createdToken.actor.uuid
-								)
-							]);
-							for (const effect of originalToken.actor
-								.appliedEffects) {
-								await originalToken.actor.transferEffects(
-									game.user.id,
-									"create",
-									effect
-								);
-							}
+							//The transfer finds the paired actor by these flags
+							await createdToken.actor.setFlag(
+								"fathomlessgears",
+								"originalActorReference",
+								originalToken.actor.uuid
+							);
+							await originalToken.actor.setFlag(
+								"fathomlessgears",
+								"ballastActorReference",
+								createdToken.actor.uuid
+							);
+							await originalToken.actor.transferAllEffects();
 						}, 50);
 					}
 					let createdTokenDrawn = canvas.tokens.placeables.filter(

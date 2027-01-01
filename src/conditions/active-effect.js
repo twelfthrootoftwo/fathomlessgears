@@ -1,19 +1,28 @@
 import {NUMBERED_CONDITIONS} from "./conditions.js";
 
 export class HLMActiveEffect extends ActiveEffect {
-	_onCreate(...args) {
-		this.parent.transferEffects(args[2], "create", this);
-		super._onCreate(...args);
+	_onCreate(data, options, userId) {
+		super._onCreate(data, options, userId);
+		this.transferToPairedActor(options, userId);
 	}
 
-	_onDelete(...args) {
-		this.parent.transferEffects(args[2], "delete", this);
-		super._onDelete(...args);
+	_onUpdate(changed, options, userId) {
+		super._onUpdate(changed, options, userId);
+		this.transferToPairedActor(options, userId);
 	}
 
-	_onUpdate(...args) {
-		this.parent.transferEffects(args[2], "update", this);
-		super._onUpdate(...args);
+	_onDelete(options, userId) {
+		super._onDelete(options, userId);
+		this.transferToPairedActor(options, userId);
+	}
+
+	/**
+	 * Keep an unlinked fish and its ballast token in step. The parent can be an item, or
+	 * null on v14, where effects can be world or compendium documents.
+	 */
+	transferToPairedActor(options, userId) {
+		const status = this.statuses.values().next().value;
+		this.parent?.transferEffect?.(status, options, userId);
 	}
 
 	hasCounterFlag() {
