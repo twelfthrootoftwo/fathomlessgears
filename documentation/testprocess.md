@@ -31,3 +31,18 @@
 ### Online
 
 17. Test performance assigning frame & internals
+
+### Foundry versions
+
+Run the above on both v13 and v14, in light and dark themes, with the console open. Reload with the browser cache disabled after each update. Also check:
+
+18. Open an item sheet from the sidebar and from a compendium, rename the item, reload, check the name has saved
+19. Edit a name, a resource and a custom modifier on a sheet, reload, check they have saved
+20. Drop three internals quickly, then break two quickly, check every modifier is counted
+21. Import the same Gearwright file twice, check nothing doubles and spent resources are kept unless Refill is ticked
+22. Add and remove a condition with the sheet open, check the totals update
+23. Roll an injury and a Touch of the Deep, drag them to the history table, then heal, move and delete them
+24. Roll while Focused, check it clears once
+25. Hover an actor on the map and in the sidebar, check the grid HUD is fully on screen, then lock and unlock it
+26. Move a token past 1x and 2x its Speed, check the ruler colours change, including with Slowed
+27. Use every Token Action HUD category, and right-click an item to open its sheet

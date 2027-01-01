@@ -1,5 +1,5 @@
-<form class="flexcol {{cssClass}} fish" autocomplete="off">
-	{{!-- Sheet Header --}}
+<div class="fish">
+{{!-- Sheet Header --}}
 	<header class="sheet-header">
 		<h1 class="charname flex-row">
             <input
@@ -8,7 +8,7 @@
                 value="{{actor.name}}"
                 placeholder="Name"
             />
-            <div id="import-button" class="btn actor-button import-button">{{localize "SHEET.initgearwright"}}</div>
+            <div id="import-button" class="btn actor-button import-button" data-action="import">{{localize "SHEET.initgearwright"}}</div>
         </h1>
 	</header>
     <div class="sheet-contents flex-row">
@@ -41,6 +41,7 @@
                                     class="profile-img"
                                     src="{{actor.img}}"
                                     data-edit="img"
+                                    data-action="editImage"
                                     title="{{actor.name}}"
                                     max-height="200"
                                     width="130"
@@ -66,8 +67,9 @@
                                 <img
                                     class="grid-img"
                                     id="grid-img"
-                                    src="{{actor.system.grid}}"
+                                    src="{{gridImage}}"
                                     data-edit="system.grid"
+                                    data-action="editImage"
                                     title="{{actor.name}}"
                                     max-height="350"
                                     width="350"
@@ -124,5 +126,4 @@
             </section>
         </div>
     </div>
-
-</form>
+</div>

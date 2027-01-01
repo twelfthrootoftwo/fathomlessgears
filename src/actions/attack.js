@@ -1,5 +1,6 @@
 import {Utils} from "../utilities/utils.js";
 import {ACTOR_TYPES, ATTRIBUTES, HIT_TYPE, COVER_STATES} from "../constants.js";
+import {renderTemplate} from "../utilities/compat.js";
 
 export class AttackHandler {
 	static async rollToHit(rollParams, defender) {
@@ -10,7 +11,10 @@ export class AttackHandler {
 		await attackRoll.evaluate();
 		const hitResult = AttackHandler.determineHitMargin(
 			attackRoll,
-			defender.attributesWithConditions[rollParams.defenceKey],
+			//Not set until conditions are first applied
+			(defender.attributesWithConditions ?? defender.system.attributes)[
+				rollParams.defenceKey
+			],
 			AttackHandler.canCrit(rollParams.attribute),
 			rollParams.cover
 		);

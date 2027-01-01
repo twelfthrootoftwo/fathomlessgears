@@ -318,6 +318,46 @@ export class HLMHistoryModel extends foundry.abstract.TypeDataModel {
 			required: true,
 			blank: true
 		});
+		schema.obtainedAt = new fields.NumberField({
+			required: true,
+			nullable: true,
+			integer: true,
+			initial: null
+		});
+		schema.healed = new fields.BooleanField({
+			required: true,
+			initial: false
+		});
 		return schema;
 	}
+
+	/**
+	 * Older (untyped) history data may hold anything in obtainedAt. Replace a value
+	 * that NumberField could not turn into an integer, so one bad value cannot
+	 * invalidate the whole item.
+	 * @override
+	 */
+	static migrateData(source, ...rest) {
+		if (source && typeof source == "object" && "obtainedAt" in source) {
+			if (!convertsToInteger(source.obtainedAt)) {
+				source.obtainedAt = null;
+			}
+		}
+		return super.migrateData(source, ...rest);
+	}
+}
+
+/**
+ * Whether a stored value is null/undefined or can be cast to an integer
+ * @param {*} value The value to check
+ * @returns {boolean} False for booleans, arrays, objects, blank strings, NaN, Infinity and decimals
+ */
+function convertsToInteger(value) {
+	if (value === null || value === undefined) return true;
+	if (typeof value == "string") {
+		if (value.trim() == "") return false;
+	} else if (typeof value != "number") {
+		return false;
+	}
+	return Number.isInteger(Number(value));
 }

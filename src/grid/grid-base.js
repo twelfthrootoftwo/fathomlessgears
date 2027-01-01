@@ -1,5 +1,6 @@
 import {GridSpace} from "./grid-space.js";
 import {Utils} from "../utilities/utils.js";
+import {renderTemplate} from "../utilities/compat.js";
 import {
 	ACTOR_TYPES,
 	SECTION_REGION_INDICES,
@@ -81,14 +82,22 @@ export class Grid {
 
 	/**
 	 * Activate relevant listeners to a grid display HTML object
-	 * @param {HTML} html The HTML document to add listeners to
-	 * @returns the HTML with listeners(?)
+	 * @param {HTMLElement} root The HTML element to add listeners to
+	 * @returns the element with listeners
 	 */
-	activateListeners(html) {
-		html.find(".grid-space").click(this.clickGridSpace.bind(this));
-		html.find(".grid-space").mouseenter(this._onMouseEnterSpace.bind(this));
-		html.find(".grid-space").mouseleave(this._onMouseLeaveSpace.bind(this));
-		return html;
+	activateListeners(root) {
+		root.querySelectorAll(".grid-space").forEach((space) => {
+			space.addEventListener("click", this.clickGridSpace.bind(this));
+			space.addEventListener(
+				"mouseenter",
+				this._onMouseEnterSpace.bind(this)
+			);
+			space.addEventListener(
+				"mouseleave",
+				this._onMouseLeaveSpace.bind(this)
+			);
+		});
+		return root;
 	}
 
 	/**
@@ -154,12 +163,16 @@ export class Grid {
 	 * @param {*} gridIntact Whether the internal is intact or not according to the grid
 	 */
 	async checkInternal(uuid, gridIntact) {
-		const internal = await this.actor.items.get(uuid);
-		const recordIntact = !(await internal.isBroken());
-		if (recordIntact != gridIntact) {
-			await this.actor.itemsManager.toggleInternalBroken(uuid);
-			this.renderInternal(uuid);
-		}
+		//Compare inside the queue: an earlier change may not have been saved yet
+		await this.actor.itemsManager.queueChange(async () => {
+			const internal = this.actor.items.get(uuid);
+			if (!internal) return;
+			const recordIntact = !(await internal.isBroken());
+			if (recordIntact != gridIntact) {
+				await this.actor.itemsManager._toggleInternalBroken(uuid);
+				this.renderInternal(uuid);
+			}
+		});
 	}
 
 	//Callback for clicking a grid space on the sheet
@@ -254,7 +267,7 @@ export class Grid {
 	 * @param {bool} highlight Whether to turn on or off highlight display
 	 */
 	highlightInternal(event, originSpace) {
-		const popout = $(event.target).closest(".grid-display");
+		const popout = event.target.closest(".grid-display");
 		originSpace.parentRegion.gridSpaces.forEach((row) => {
 			row.forEach((space) => {
 				if (space.containsInternal(originSpace.internal)) {
@@ -265,8 +278,9 @@ export class Grid {
 	}
 
 	async renderInternal(event, uuid) {
-		const display = $(event.target).closest(".grid-display");
-		const popout = display.find("#internal-popout")[0];
+		const display = event?.target?.closest(".grid-display");
+		if (!display) return null;
+		const popout = display.querySelector("#internal-popout");
 		if (popout) {
 			const viewedInternal = this.actor.items.get(uuid);
 			const internalHtml = await renderTemplate(
@@ -288,8 +302,8 @@ export class Grid {
 	 */
 	async popInternal(event, uuid) {
 		const popout = await this.renderInternal(event, uuid);
-		$(popout).css("z-index", 150);
-		$(popout).css("max-width", 350);
+		popout.style.zIndex = "150";
+		popout.style.maxWidth = "350px";
 		popout.classList.toggle("visible");
 	}
 
@@ -297,8 +311,8 @@ export class Grid {
 	 * Remove a popped-out internal's details
 	 */
 	async unpopInternal(event) {
-		const display = $(event.target).closest(".grid-display");
-		const popout = display.find("#internal-popout")[0];
+		const display = event.target.closest(".grid-display");
+		const popout = display.querySelector("#internal-popout");
 		popout.innerHTML = "";
 		popout.classList.toggle("visible");
 	}

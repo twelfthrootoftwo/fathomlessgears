@@ -1,6 +1,7 @@
 import {RollElement, RollDialog} from "../dialogs/roll-dialog.js";
 import {ReelHandler} from "./reel.js";
 import {constructCollapsibleRollMessage} from "./collapsible-roll.js";
+import {renderTemplate} from "../utilities/compat.js";
 import {
 	ATTRIBUTES,
 	ROLL_MODIFIER_TYPE,
@@ -23,7 +24,9 @@ export class RollHandler {
 
 	startRollDialog(actor, attributeKey, internalId, actionCode) {
 		const modifiers = [];
-		const attribute = actor.attributesWithConditions[attributeKey];
+		//Not set until conditions are first applied
+		const attribute = (actor.attributesWithConditions ??
+			actor.system.attributes)[attributeKey];
 		modifiers.push(
 			new RollElement(
 				attribute.values.standard.base,
@@ -33,6 +36,8 @@ export class RollHandler {
 			)
 		);
 		Object.values(attribute.values.standard.additions).forEach((term) => {
+			//Cancelled on an unlinked token
+			if (term.value == 0) return;
 			modifiers.push(
 				RollElement.attributeElementToRollElement(
 					term,
@@ -42,6 +47,7 @@ export class RollHandler {
 			);
 		});
 		Object.values(attribute.values.bonus).forEach((term) => {
+			if (term.value == 0) return;
 			modifiers.push(
 				RollElement.attributeElementToRollElement(
 					term,
@@ -167,15 +173,17 @@ export class RollHandler {
 					const actorGrid = await rollParams.actor.items.get(
 						rollParams.actor.system.gridType
 					);
-					const damageText = await renderTemplate(
-						"systems/fathomlessgears/templates/partials/damage-partial.html",
-						{
-							text: game.i18n.localize("INTERNALS.damage"),
-							damageVal: actorGrid.system.bashDamage,
-							damageType: "damage"
-						}
-					);
-					rollText = rollText.concat(damageText);
+					if (actorGrid) {
+						const damageText = await renderTemplate(
+							"systems/fathomlessgears/templates/partials/damage-partial.html",
+							{
+								text: game.i18n.localize("INTERNALS.damage"),
+								damageVal: actorGrid.system.bashDamage,
+								damageType: "damage"
+							}
+						);
+						rollText = rollText.concat(damageText);
+					}
 				}
 				break;
 			}
@@ -186,15 +194,18 @@ export class RollHandler {
 					const actorGrid = await rollParams.actor.items.get(
 						rollParams.actor.system.gridType
 					);
-					const damageText = await renderTemplate(
-						"systems/fathomlessgears/templates/partials/damage-partial.html",
-						{
-							text: game.i18n.localize("INTERNALS.marbles"),
-							damageVal: actorGrid.system.threatDisplayMarbles,
-							damageType: "marbles"
-						}
-					);
-					rollText = rollText.concat(damageText);
+					if (actorGrid) {
+						const damageText = await renderTemplate(
+							"systems/fathomlessgears/templates/partials/damage-partial.html",
+							{
+								text: game.i18n.localize("INTERNALS.marbles"),
+								damageVal:
+									actorGrid.system.threatDisplayMarbles,
+								damageType: "marbles"
+							}
+						);
+						rollText = rollText.concat(damageText);
+					}
 				}
 				break;
 			}

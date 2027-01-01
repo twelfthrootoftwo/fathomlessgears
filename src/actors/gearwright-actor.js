@@ -17,8 +17,15 @@ import {
  * Build an actor based on a Gearwright save (including interactive grid)
  * @param {HLMActor} actor The actor to populate
  * @param {Object} data JSON import of Gearwright save
+ * @param {bool} importName Whether to use the name in the save
+ * @param {bool} refill Whether a fisher imported before has their resources refilled
  */
-export async function populateActorFromGearwright(actor, data, importName) {
+export async function populateActorFromGearwright(
+	actor,
+	data,
+	importName,
+	refill
+) {
 	if (
 		!testFieldsExist(data, actor.type) ||
 		!compatibleGearwrightVersion(data)
@@ -35,23 +42,50 @@ export async function populateActorFromGearwright(actor, data, importName) {
 	}
 	console.log("Importing actor from gearwright");
 	actor.isImporting = true;
-	document
-		.querySelector(`#HLMActorSheet-Actor-${actor._id}`)
-		?.classList.add("waiting");
+	actor.sheet?.element?.classList.add("waiting");
+	const spent = getSpentResources(actor, refill);
 	await actor.itemsManager.removeItems();
 	switch (actor.type) {
 		case ACTOR_TYPES.fisher:
 			await buildFisher(actor, data, importName);
+			await applySpentResources(actor, spent);
 			break;
 		case ACTOR_TYPES.fish:
 			await buildFish(actor, data, importName);
 			break;
 	}
 	await actor.setFlag("fathomlessgears", "initialised", true);
-	document
-		.querySelector(`#HLMActorSheet-Actor-${actor._id}`)
-		?.classList.remove("waiting");
+	actor.sheet?.element?.classList.remove("waiting");
 	actor.isImporting = false;
+}
+
+const IMPORTED_RESOURCES = ["repair", "core", "marbles"];
+
+/**
+ * How much of each resource a fisher has used, so that importing again keeps it used
+ * @param {HLMActor} actor The actor about to be imported over
+ * @param {bool} refill Whether to refill the resources instead
+ * @returns {Object} Amount spent, by resource
+ */
+function getSpentResources(actor, refill) {
+	const spent = {};
+	if (actor.type != ACTOR_TYPES.fisher) return spent;
+	const keep =
+		!refill && actor.getFlag("fathomlessgears", "initialised") === true;
+	IMPORTED_RESOURCES.forEach((key) => {
+		const resource = actor.system.resources[key];
+		spent[key] = keep ? resource.max - resource.value : 0;
+	});
+	return spent;
+}
+
+async function applySpentResources(actor, spent) {
+	const update = {};
+	for (const [key, amount] of Object.entries(spent)) {
+		const max = actor.system.resources[key].max;
+		update[`system.resources.${key}.value`] = Math.max(0, max - amount);
+	}
+	await actor.update(update);
 }
 
 async function buildFisher(actor, data, importName) {
@@ -140,7 +174,7 @@ async function applySize(importData, actor) {
 	try {
 		size = await Utils.findCompendiumItemFromName("size", importData.size);
 	} catch (_e) {
-		if (mportData.size == "siltstalker leviathan") {
+		if (importData.size == "siltstalker leviathan") {
 			size = await Utils.findCompendiumItemFromName(
 				"size",
 				"siltstalker"

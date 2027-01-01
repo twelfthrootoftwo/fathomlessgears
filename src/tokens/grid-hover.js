@@ -6,88 +6,86 @@ import {HLMApplication} from "../sheets/application.js";
  * Copy Placeable HUD template
  */
 export class GridHoverHUD extends HLMApplication {
-	static get defaultOptions() {
-		return foundry.utils.mergeObject(super.defaultOptions, {
-			id: "grid-hover-hud",
-			classes: ["grid-hover-hud", "popout"],
+	static DEFAULT_OPTIONS = {
+		//The template's own element carries the styling and position classes, so this
+		//wrapper has none: a positioned wrapper would hold it in the top left corner
+		id: "grid-hover-hud",
+		window: {
+			frame: false,
+			positioned: false,
 			minimizable: false,
-			resizable: false,
-			popOut: false,
-			width: 500,
-			height: 380,
+			resizable: false
+		}
+	};
+
+	static PARTS = {
+		main: {
 			template:
 				"systems/fathomlessgears/templates/grid-hover-template.html"
-		});
-	}
-
-	/**
-	 * A render which is still in flight when clear() (or a newer render) runs is
-	 * stale by the time it finishes - its own DOM insertion still happens (that
-	 * part of the core render pipeline isn't cancellable mid-flight), but nothing
-	 * would otherwise remove it afterwards, since the close() that ran earlier has
-	 * already resolved and clear()'s original caller is long done. Track a
-	 * generation counter so a render can tell, after the fact, whether it's still
-	 * the current one; if not, it cleans up after itself immediately.
-	 */
-	async _render(force, options) {
-		const myGeneration = (this.renderGeneration =
-			(this.renderGeneration ?? 0) + 1);
-		await super._render(force, options);
-		if (this.renderGeneration !== myGeneration) {
-			this.clear();
 		}
-	}
+	};
 
-	getData() {
-		const data = super.getData();
-		const actor = this.object;
-		if (!actor) return;
+	actor;
+
+	async _prepareContext(options) {
+		const context = await super._prepareContext(options);
+		const actor = this.actor;
+		if (!actor) return context;
 		let grid = actor.grid;
 
-		data.grid = grid;
-		data.lockPrompt = this.getLockPrompt();
-		data.interactive = actor.testUserPermission(
+		context.grid = grid;
+		context.lockPrompt = this.getLockPrompt();
+		context.interactive = actor.testUserPermission(
 			game.user,
 			CONST.DOCUMENT_OWNERSHIP_LEVELS.OWNER
 		);
-		data.position = game.settings.get("fathomlessgears", "gridHUDPosition");
+		context.position = game.settings.get(
+			"fathomlessgears",
+			"gridHUDPosition"
+		);
 
 		if (actor.type == ACTOR_TYPES.fish) {
 			const hp = grid.calculateHP();
 			const tranq = Math.min(actor.getConditionValue("tranq"), 3);
 			const catchCounters = actor.getConditionValue("catchcounter");
 			const effectiveHP = Math.max(hp - tranq - catchCounters, 0);
-			data.hp = `${game.i18n.localize("GRID.remainingHP")}: ${effectiveHP}`;
-			data.hpBreakdown = `(${hp} HP`;
+			context.hp = `${game.i18n.localize("GRID.remainingHP")}: ${effectiveHP}`;
+			context.hpBreakdown = `(${hp} HP`;
 			if (tranq) {
-				data.hpBreakdown = data.hpBreakdown.concat(
+				context.hpBreakdown = context.hpBreakdown.concat(
 					` - ${tranq} ${game.i18n.localize("CONDITIONS.tranq")}`
 				);
 			}
 			if (catchCounters) {
-				data.hpBreakdown = data.hpBreakdown.concat(
+				context.hpBreakdown = context.hpBreakdown.concat(
 					` - ${catchCounters} ${game.i18n.localize("CONDITIONS.catchcounter")}`
 				);
 			}
-			data.hpBreakdown = data.hpBreakdown.concat(")");
+			context.hpBreakdown = context.hpBreakdown.concat(")");
 		}
 
-		return data;
+		return context;
+	}
+
+	/**
+	 * Whether an actor has a grid that this user may see
+	 */
+	canShowGrid(actor) {
+		return (
+			actor?.getFlag("fathomlessgears", "interactiveGrid") &&
+			actor.testUserPermission(
+				game.user,
+				CONST.DOCUMENT_OWNERSHIP_LEVELS.OBSERVER
+			)
+		);
 	}
 
 	/**
 	 * check requirements then show grid
 	 */
 	checkShowGridRequirements(actor) {
-		if (!actor) return;
-		setTimeout(function () {
-			if (
-				actor.getFlag("fathomlessgears", "interactiveGrid") &&
-				actor.testUserPermission(
-					game.user,
-					CONST.DOCUMENT_OWNERSHIP_LEVELS.OBSERVER
-				)
-			) {
+		setTimeout(() => {
+			if (this.canShowGrid(actor)) {
 				game.gridHover.assignActor(actor);
 			} else {
 				if (!this.lock) {
@@ -97,20 +95,11 @@ export class GridHoverHUD extends HLMApplication {
 		}, 0);
 	}
 
-	/**
-	 * Activates listeners for the grid object
-	 * @param {HTML} html The HTML document
-	 */
-	activateListeners(html) {
-		//this.object can go null mid-render if clear() runs while a render triggered
-		//by assignActor/refresh is still in flight (e.g. an actor update refreshing
-		//the HUD at the same moment the user unlocks it) - without this guard that
-		//crashes the render, which leaves the stale HUD stuck on screen since the
-		//close() call below runs before the crash and no-ops (see its own comment).
-		if (!this.object) return;
-		this.object.grid.activateListeners(html);
+	_onRender(context, options) {
+		super._onRender(context, options);
 		GridHoverHUD.updateSidebarOffset();
 		GridHoverHUD.updateLeftOffset();
+		this.actor?.grid.activateListeners(this.element);
 	}
 
 	/**
@@ -184,11 +173,11 @@ export class GridHoverHUD extends HLMApplication {
 	 * @param {HLMActor} actor The actor being hovered (fom token or sidebar)
 	 */
 	assignActor(actor) {
-		this.object = actor;
-		if (this.closing) {
+		this.actor = actor;
+		if (this.state === this.constructor.RENDER_STATES.CLOSING) {
 			this.awaitingRefresh = true;
 		} else {
-			this.render(true);
+			this.render({force: true});
 		}
 	}
 
@@ -196,24 +185,11 @@ export class GridHoverHUD extends HLMApplication {
 	 * Removes the token grid HUD
 	 */
 	clear() {
-		this.object = null;
-		//Invalidate any render currently in flight - see the comment on _render above.
-		this.renderGeneration = (this.renderGeneration ?? 0) + 1;
-		//Guard against reentrancy: close() fires the generic "closeApplication" hook
-		//(see initialiseHooks below), which calls clearGrid() -> clear() again while
-		//this very call is still inside close(). Without this check that's unbounded
-		//synchronous recursion once close() actually runs instead of no-opping (see
-		//the force:true comment below) - it was latent but harmless before, since the
-		//un-forced close() always returned before ever reaching the hook.
-		if (this._state === Application.RENDER_STATES.CLOSING) return;
-		//force: true, since close() otherwise silently no-ops unless the app is
-		//currently in the RENDERED state - if a render triggered by assignActor/
-		//refresh (e.g. an actor update) is still in flight when clear() runs, the
-		//app is in the RENDERING state and a non-forced close does nothing, leaving
-		//the stale HUD stuck on screen.
-		this.close({force: true}).then(() => {
-			if (this.awaitingRefresh && this.object) {
-				this.render(true);
+		this.actor = null;
+		//No animation: a frameless window has none, and Foundry would wait 1 s for it
+		this.close({animate: false}).then(() => {
+			if (this.awaitingRefresh && this.actor) {
+				this.render({force: true});
 			}
 		});
 	}
@@ -239,14 +215,19 @@ export class GridHoverHUD extends HLMApplication {
 				this.clear();
 			}
 		} else {
+			//Pinning with no grid on show would hide every later one until unpinned
+			const actor = this.hovering
+				? this.hoveredToken.actor
+				: this.hoveredSidebarActor;
+			if (!this.canShowGrid(actor)) return;
 			if (this.hovering) {
 				this.lock = true;
-				if (!showOnHover) {
+				if (!showOnHover || !this.actor) {
 					this.checkShowGridRequirements(this.hoveredToken.actor);
 				}
 			} else if (this.hoveringSidebar) {
 				this.lock = true;
-				if (!showOnSidebarHover) {
+				if (!showOnSidebarHover || !this.actor) {
 					this.checkShowGridRequirements(this.hoveredSidebarActor);
 				}
 			}
@@ -275,7 +256,7 @@ export class GridHoverHUD extends HLMApplication {
 				"fathomlessgears",
 				"gridHUDOnHover"
 			);
-			if (showOnHover && canvas.activeLayer.name == "TokenLayer") {
+			if (showOnHover && canvas.tokens.active) {
 				if (game.gridHover.lock) {
 					return;
 				}
@@ -289,10 +270,11 @@ export class GridHoverHUD extends HLMApplication {
 
 		Hooks.on("preUpdateToken", () => clearGrid());
 		Hooks.on("deleteToken", () => clearGrid());
-		Hooks.on("closeActorSheet", () => clearGrid());
 		Hooks.on("closeSettingsConfig", () => clearGrid());
-		Hooks.on("closeApplication", () => clearGrid());
-
+		//The HUD's own close must not clear the actor it is about to show next
+		Hooks.on("closeApplicationV2", (app) => {
+			if (app !== game.gridHover) clearGrid();
+		});
 		Hooks.on("updateActor", (...args) => refreshGrid(...args));
 		Hooks.on("updateActiveEffect", (condition) =>
 			refreshGrid(condition.parent)
@@ -309,7 +291,10 @@ export class GridHoverHUD extends HLMApplication {
 		//the controls layout, or the window is resized while the HUD is already
 		//open (locked) and nothing else happens to trigger a fresh render meanwhile.
 		Hooks.on("collapseSidebar", () => GridHoverHUD.updateSidebarOffset());
-		Hooks.on("renderSceneControls", () => GridHoverHUD.updateLeftOffset());
+		//Foundry sets the toolbar's new width just after this hook
+		Hooks.on("renderSceneControls", () =>
+			setTimeout(() => GridHoverHUD.updateLeftOffset(), 0)
+		);
 		window.addEventListener("resize", () => {
 			GridHoverHUD.updateSidebarOffset();
 			GridHoverHUD.updateLeftOffset();
@@ -333,7 +318,7 @@ export class GridHoverHUD extends HLMApplication {
 
 	refresh() {
 		if (this.rendered) {
-			refreshGrid(this.object);
+			refreshGrid(this.actor);
 		}
 	}
 }
@@ -354,34 +339,63 @@ function clearGrid() {
  * @param {HLMActor} actor The actor that has been updated
  */
 function refreshGrid(actor) {
-	if (game.gridHover?.rendered && game.gridHover.object._id == actor.id) {
+	if (game.gridHover?.rendered && game.gridHover.actor?._id == actor?.id) {
+		//The grid may have been removed while the HUD was pinned. Check the actor on show:
+		//unlinked tokens of one actor share its id
+		if (
+			!game.gridHover.actor?.getFlag("fathomlessgears", "interactiveGrid")
+		) {
+			game.gridHover.lock = false;
+			game.gridHover.clear();
+			return;
+		}
 		setTimeout(() => {
-			game.gridHover.render(true);
+			if (game.gridHover.actor?.grid) {
+				game.gridHover.render({force: true});
+			}
 		}, 20);
 	}
 }
 
-export function addGridHudToSidebar(_app, html) {
-	const actors = html.getElementsByClassName("directory-item document actor");
-	for (let actorEntry of actors) {
-		const actorId = actorEntry.dataset.documentId;
-		actorEntry.addEventListener("mouseenter", (_ev) => {
-			const showOnHover = game.settings.get(
-				"fathomlessgears",
-				"gridHUDOnSidebarHover"
-			);
-			const actor = game.actors.get(actorId);
-			game.gridHover.hoveredSidebarActor = actor;
-			game.gridHover.hoveringSidebar = true;
-			if (showOnHover) {
-				if (game.gridHover.lock) {
-					return;
-				}
-				game.gridHover.checkShowGridRequirements(actor);
+/**
+ * Wires up grid HUD hover behaviour on the actors sidebar.
+ * Uses a single delegated listener so partial re-renders of the directory
+ * (e.g. folder expand/collapse) don't lose or duplicate listeners.
+ * @param {HTMLElement} html The rendered actors sidebar element
+ */
+export function addGridHudToSidebar(html) {
+	if (html.dataset.gridHudBound) return;
+	html.dataset.gridHudBound = "true";
+
+	let hoveredEntryId = null;
+	html.addEventListener("mouseover", (ev) => {
+		const actorEntry = ev.target.closest("li.directory-item.entry.actor");
+		const actorId = actorEntry?.dataset.entryId ?? null;
+		if (actorId === hoveredEntryId) return;
+		hoveredEntryId = actorId;
+		if (!actorId) {
+			game.gridHover.hoveredSidebarActor = null;
+			game.gridHover.hoveringSidebar = false;
+			clearGrid();
+			return;
+		}
+
+		const showOnHover = game.settings.get(
+			"fathomlessgears",
+			"gridHUDOnSidebarHover"
+		);
+		const actor = game.actors.get(actorId);
+		game.gridHover.hoveredSidebarActor = actor;
+		game.gridHover.hoveringSidebar = true;
+		if (showOnHover) {
+			if (game.gridHover.lock) {
+				return;
 			}
-		});
-	}
-	compendium.addEventListener("mouseleave", (_ev) => {
+			game.gridHover.checkShowGridRequirements(actor);
+		}
+	});
+	html.addEventListener("mouseleave", () => {
+		hoveredEntryId = null;
 		game.gridHover.hoveredSidebarActor = null;
 		game.gridHover.hoveringSidebar = false;
 		clearGrid();

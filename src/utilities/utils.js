@@ -1,5 +1,7 @@
 import {ATTRIBUTES, RESOURCES, ITEM_TYPES, COMPENDIUMS} from "../constants.js";
 
+const pendingFieldRefresh = new WeakSet();
+
 export class Utils {
 	static getLocalisedAttributeLabel(attrKey) {
 		if (this.isAttribute(attrKey)) {
@@ -176,14 +178,6 @@ export class Utils {
 		return parseInt(valueString);
 	}
 
-	static insertIntoString(startString, insertString, index) {
-		return (
-			startString.slice(0, index) +
-			insertString +
-			startString.slice(index)
-		);
-	}
-
 	static getRoller(dieCount, flatModifier) {
 		const formula = dieCount + "d6" + "+" + flatModifier;
 		return new Roll(formula);
@@ -216,8 +210,8 @@ export class Utils {
 	}
 
 	static activateButtons(html) {
-		html.find(".btn").each(function () {
-			this.classList.add("btn-active");
+		html.querySelectorAll(".btn").forEach((el) => {
+			el.classList.add("btn-active");
 		});
 	}
 
@@ -321,6 +315,62 @@ export class Utils {
 		}
 		const item = await collection.getDocument(record[0]._id);
 		return item;
+	}
+
+	/**
+	 * Re-render the open (rendering or rendered) applications of a document.
+	 * Closed, closing, errored and never-rendered applications are left alone, and
+	 * applications that expose no V2 render state are skipped.
+	 * @param {Document} document The document whose applications should refresh
+	 */
+	static rerenderOpenApps(document) {
+		for (const app of Object.values(document?.apps ?? {})) {
+			const states = app?.constructor?.RENDER_STATES;
+			if (!states) continue;
+			if (
+				app.state === states.RENDERING ||
+				app.state === states.RENDERED
+			) {
+				if (Utils.deferRenderWhileTyping(app)) continue;
+				app.render();
+			}
+		}
+	}
+
+	/**
+	 * A re-render discards text that is typed into a field but not committed. If the
+	 * focused input or textarea of the app holds such text, do not render now. Committing
+	 * it usually refreshes the app, but not always (for example when validation fails),
+	 * so a refresh is also scheduled shortly after the field is left.
+	 * Only inputs and textareas count, so a focused button never blocks a refresh.
+	 * @param {Application} app The application about to be re-rendered
+	 * @returns {boolean} True if the render should be skipped for now
+	 */
+	static deferRenderWhileTyping(app) {
+		const field = app.element?.querySelector?.(
+			"input:focus, textarea:focus"
+		);
+		if (!field || field.value === field.defaultValue) return false;
+		//A checkbox or radio holds no typed text, and its value never matches its default
+		if (field.type == "checkbox" || field.type == "radio") return false;
+		//One listener per field, however many refreshes are skipped while it is focused
+		if (!pendingFieldRefresh.has(field)) {
+			pendingFieldRefresh.add(field);
+			field.addEventListener(
+				"blur",
+				() => {
+					pendingFieldRefresh.delete(field);
+					//Not rendered inside blur: that would remove the element about to take
+					//focus or a click. The checks run again, so a closed app is left alone
+					//and typing in the next field defers it again.
+					setTimeout(() => {
+						Utils.rerenderOpenApps({apps: {app}});
+					}, 200);
+				},
+				{once: true}
+			);
+		}
+		return true;
 	}
 
 	/**

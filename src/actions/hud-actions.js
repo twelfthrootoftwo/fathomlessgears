@@ -3,6 +3,7 @@ import {ACTOR_TYPES} from "../constants.js";
 import {actionText} from "./basic-action-data.js";
 import {ReserveApDialog} from "../dialogs/reserve-ap-dialog.js";
 import {NarrativeRollDialog} from "../dialogs/narrative-dialog.js";
+import {renderTemplate} from "../utilities/compat.js";
 
 export class HUDActionCollection {
 	static addHUDActions() {
@@ -51,8 +52,15 @@ export class HUDActionCollection {
 
 		const newDocuments = [];
 		tokens.forEach(async (token) => {
+			//Eight spaces to the right, or to the left if that is off the map
+			const offset = canvas.grid.size * 8;
+			const {sceneRect} = canvas.dimensions;
+			let x = token.document.x + offset;
+			if (x + canvas.grid.size > sceneRect.right) {
+				x = Math.max(token.document.x - offset, sceneRect.left);
+			}
 			const newDocument = await token.actor.getTokenDocument({
-				x: token.document.x + canvas.grid.size * 8,
+				x,
 				y: token.document.y,
 				name: token.document.name,
 				flags: {fathomlessgears: {originalActor: token.actor.uuid}}
@@ -96,32 +104,18 @@ export class HUDActionCollection {
 
 					if (!originalToken.isLinked) {
 						setTimeout(async () => {
-							//Both flags must actually be saved before transferEffects
-							//reads them to find the paired actor - setFlag()'s update
-							//doesn't apply locally until the server round trip
-							//completes, so firing the transfer loop right after an
-							//un-awaited setFlag() races it and silently finds no
-							//paired actor every time.
-							await Promise.all([
-								createdToken.actor.setFlag(
-									"fathomlessgears",
-									"originalActorReference",
-									originalToken.actor.uuid
-								),
-								originalToken.actor.setFlag(
-									"fathomlessgears",
-									"ballastActorReference",
-									createdToken.actor.uuid
-								)
-							]);
-							for (const effect of originalToken.actor
-								.appliedEffects) {
-								await originalToken.actor.transferEffects(
-									game.user.id,
-									"create",
-									effect
-								);
-							}
+							//The transfer finds the paired actor by these flags
+							await createdToken.actor.setFlag(
+								"fathomlessgears",
+								"originalActorReference",
+								originalToken.actor.uuid
+							);
+							await originalToken.actor.setFlag(
+								"fathomlessgears",
+								"ballastActorReference",
+								createdToken.actor.uuid
+							);
+							await originalToken.actor.transferAllEffects();
 						}, 50);
 					}
 					let createdTokenDrawn = canvas.tokens.placeables.filter(

@@ -12,24 +12,23 @@ import {HLMApplication} from "../sheets/application.js";
 import {createHLMItemData} from "../items/item.js";
 
 /**
- * Adds the .FSH manager button to the sidebar tab
- * @param {*} app
- * @param {*} html
+ * Adds the .FSH manager button to the compendium sidebar tab
+ * @param {HTMLElement} html The rendered compendium sidebar element
  */
-export function addFshManager(_app, html) {
-	const presetManager = html.querySelector(`.fsh-content-manager`);
-	if (presetManager == null) {
-		const buttons = html.querySelector(`.header-actions`);
-		let button = document.createElement("button");
-		button.setAttribute("style", "width: 50%; margin: auto;");
-		button.innerHTML = "<i class='fa-solid fa-fish i--s'></i> FSH Manager";
-		button.addEventListener("click", () => {
-			if (!FshManager.isOpen) {
-				new FshManager();
-			}
-		});
-		buttons.after(button);
-	}
+export function addFshManager(html) {
+	if (html.querySelector(".fsh-content-manager")) return;
+	const buttons = html.querySelector(".header-actions");
+	if (!buttons) return;
+	let button = document.createElement("button");
+	button.classList.add("fsh-content-manager-button");
+	button.innerHTML =
+		"<i class='fsh-content-manager i--s fa-solid fa-file-import'></i> FSH Manager";
+	button.addEventListener("click", () => {
+		if (!FshManager.isOpen) {
+			new FshManager();
+		}
+	});
+	buttons.after(button);
 }
 
 /**
@@ -85,7 +84,28 @@ class DataFileRecorder {
  * Core class for the manager window
  */
 export class FshManager extends HLMApplication {
-	static isOpen;
+	static ID = "fsh-manager";
+
+	static DEFAULT_OPTIONS = {
+		id: FshManager.ID,
+		classes: ["fathomlessgears", "themed", "theme-light"],
+		window: {title: ".FSH Manager"},
+		position: {width: 500, height: 400},
+		actions: {
+			addNew: FshManager.#onAddNew,
+			update: FshManager.#onUpdate,
+			remove: FshManager.#onRemove
+		}
+	};
+
+	static PARTS = {
+		main: {template: "systems/fathomlessgears/templates/fsh-manager.html"}
+	};
+
+	static get isOpen() {
+		return foundry.applications.instances.has(FshManager.ID);
+	}
+
 	dataFiles;
 	dataFileRecorder;
 	dialogConfirm;
@@ -97,46 +117,43 @@ export class FshManager extends HLMApplication {
 		this.dataFiles = fileList ? fileList : [];
 		this.dialogConfirm = false;
 		this.loading = false;
-		FshManager.isOpen = true;
-		ui.sidebar.changeTab("compendium-sidebar", "compendium");
-		this.render(true);
+		ui.sidebar.changeTab("compendium", "primary");
+		this.render({force: true});
 	}
 
-	static get defaultOptions() {
-		return foundry.utils.mergeObject(super.defaultOptions, {
-			classes: ["fathomlessgears"],
-			template: "systems/fathomlessgears/templates/fsh-manager.html",
-			title: ".FSH Manager",
-			width: 500,
-			height: 400
-		});
-	}
-
-	async getData() {
-		const context = {};
+	async _prepareContext(options) {
+		const context = await super._prepareContext(options);
 		context.dataFiles = this.dataFiles;
 		return context;
 	}
 
-	close(...args) {
-		super.close(...args);
-		FshManager.isOpen = false;
+	_onRender(context, options) {
+		super._onRender(context, options);
+		Utils.activateButtons(this.element);
 	}
 
-	activateListeners(html) {
-		super.activateListeners(html);
-		Utils.activateButtons(html);
+	static #onAddNew() {
+		new FileUploader(this);
+	}
 
-		document
-			.getElementsByClassName("add-new-fsh")[0]
-			?.addEventListener("click", () => {
-				new FileUploader(this);
-			});
+	static #onUpdate(_event, target) {
+		const targetRecord = createFileRecord(
+			target.getAttribute("filename"),
+			target.getAttribute("version")
+		);
+		new FileUploader(this, {targetFile: targetRecord});
+	}
 
-		if (this.dataFiles.length > 0) {
-			html.find(".update").click(this.updateCallback.bind(this));
-			html.find(".remove").click(this.removeCallback.bind(this));
-		}
+	static async #onRemove(_event, target) {
+		this.startLoading(game.i18n.localize("MANAGER.init"));
+		const targetRecord = createFileRecord(
+			target.getAttribute("filename"),
+			target.getAttribute("version")
+		);
+		await deleteFileRecord(targetRecord, this);
+		this.updateLoadingMessage(game.i18n.localize("MANAGER.removesource"));
+		this.removeDataSource(targetRecord);
+		this.stopLoading();
 	}
 
 	/**
@@ -205,7 +222,7 @@ export class FshManager extends HLMApplication {
 					record.filename === args.fileId.filename &&
 					record.version === args.fileId.version
 				) {
-					args.fshManager.dataFiles.splice(index);
+					args.fshManager.dataFiles.splice(index, 1);
 					break;
 				}
 				index += 1;
@@ -247,7 +264,7 @@ export class FshManager extends HLMApplication {
 	addDataSource(fileRecord) {
 		this.dataFileRecorder.addRecord(fileRecord);
 		this.fileList = this.dataFileRecorder.getFileList();
-		this.render(true);
+		this.render({force: true});
 	}
 
 	/**
@@ -257,35 +274,7 @@ export class FshManager extends HLMApplication {
 	removeDataSource(fileRecord) {
 		this.dataFileRecorder.removeRecord(fileRecord);
 		this.fileList = this.dataFileRecorder.getFileList();
-		this.render(true);
-	}
-
-	/**
-	 * Triggers the removal of a data file
-	 * @param {Event} ev The callback event
-	 */
-	async removeCallback(ev) {
-		this.startLoading(game.i18n.localize("MANAGER.init"));
-		const targetRecord = createFileRecord(
-			ev.target.attributes.filename.value,
-			ev.target.attributes.version.value
-		);
-		await deleteFileRecord(targetRecord, this);
-		this.updateLoadingMessage(game.i18n.localize("MANAGER.removesource"));
-		this.removeDataSource(targetRecord);
-		this.stopLoading();
-	}
-
-	/**
-	 * Triggers the removal of a data file
-	 * @param {Event} ev The callback event
-	 */
-	updateCallback(ev) {
-		const targetRecord = createFileRecord(
-			ev.target.attributes.filename.value,
-			ev.target.attributes.version.value
-		);
-		new FileUploader(this, {targetFile: targetRecord});
+		this.render({force: true});
 	}
 }
 
@@ -529,6 +518,9 @@ function getJsonVersion(_rawJson) {
  */
 export async function deleteFileRecord(fileId, dialog) {
 	for (const compendium of game.packs) {
+		//Only the importer's own compendiums: copies elsewhere belong to the user
+		if (!compendium.collection.startsWith("world.")) continue;
+		if (!compendium.metadata.name.endsWith("_imported")) continue;
 		dialog.updateLoadingMessage(
 			`${game.i18n.localize("MANAGER.removing")} ${compendium.metadata.label}`
 		);

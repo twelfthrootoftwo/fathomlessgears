@@ -3,39 +3,45 @@ import {HLMApplication} from "../sheets/application.js";
 import {FshManager} from "../data-files/fsh-manager.js";
 
 export class IntroDialog extends HLMApplication {
-	constructor() {
-		super();
-		this.dontshow = false;
-		this.render(true);
+	static DEFAULT_OPTIONS = {
+		classes: ["fathomlessgears", "themed", "theme-light"],
+		window: {title: "INTRO.title"},
+		position: {width: 300},
+		actions: {
+			skip: IntroDialog.#onSkip,
+			openManager: IntroDialog.#onOpenManager
+		}
+	};
+
+	static PARTS = {
+		main: {template: "systems/fathomlessgears/templates/intro-dialog.html"}
+	};
+
+	dontshow = false;
+
+	constructor(...args) {
+		super(...args);
+		this.render({force: true});
 	}
 
-	static get defaultOptions() {
-		return foundry.utils.mergeObject(super.defaultOptions, {
-			classes: ["fathomlessgears"],
-			template: "systems/fathomlessgears/templates/intro-dialog.html",
-			title: game.i18n.localize("INTRO.title"),
-			width: 300
-		});
+	_onRender(context, options) {
+		super._onRender(context, options);
+		Utils.activateButtons(this.element);
+		this.element
+			.querySelector('[data-selector="dontshow"]')
+			.addEventListener("change", (evt) => {
+				this.dontshow = evt.target.checked;
+			});
 	}
 
-	activateListeners(html) {
-		super.activateListeners(html);
-		Utils.activateButtons(html);
-		html.find("#skip").click(this.skip.bind(this));
-		html.find("#manager").click(this.openManager.bind(this));
-		html.find('[data-selector="dontshow"]').change(async (evt) => {
-			this.dontshow = evt.target.checked;
-		});
-	}
-
-	skip() {
+	static #onSkip() {
 		if (this.dontshow) {
 			this.saveDontShow();
 		}
 		this.close();
 	}
 
-	openManager() {
+	static #onOpenManager() {
 		if (this.dontshow) {
 			this.saveDontShow();
 		}

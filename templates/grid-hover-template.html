@@ -1,4 +1,4 @@
-<div id="grid-hover-hud" class="grid-hover-hud flex-col {{position}} {{#ifcond grid.actor.type "==" 'fish'}}{{#unless grid.actor.flags.fathomlessgears.scanned}}dark{{/unless}}{{/ifcond}}">
+<div class="grid-hover-hud flex-col {{position}} {{#ifcond grid.actor.type "==" 'fish'}}{{#unless grid.actor.flags.fathomlessgears.scanned}}dark{{/unless}}{{/ifcond}}">
     <div class="lock-prompt-text">{{ lockPrompt }}</div>
     {{#if grid}}
     <div class="flex-row">

@@ -67,7 +67,7 @@ jobs:
 
         steps:
             - name: Checkout Repository
-              uses: actions/checkout@v3
+              uses: actions/checkout@v4
 
             # Extract version embedded in the tag.
             # This step expects the tag to be one of the following formats:
@@ -111,9 +111,8 @@ jobs:
                      ./system.zip                        \
                     `# The files that will be included.` \
                     system.json                          \
-                    template.json                        \
                     README.md                            \
-                    LICENSE                              \
+                    LICENSE.txt                          \
                     templates/                           \
                     assets/                              \
                     src/                                 \

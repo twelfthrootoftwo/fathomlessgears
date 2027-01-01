@@ -1,9 +1,14 @@
 // Import Modules
 import {HLMActor} from "./actors/actor.js";
+import {
+	migrateModifierFormat,
+	registerModifierFormat
+} from "./actors/modifier-migration.js";
 import {HLMItem} from "./items/item.js";
 import {HLMActorSheet} from "./sheets/actor-sheet.js";
 import {HLMActiveEffect} from "./conditions/active-effect.js";
 import {HLMToken, HLMTokenDocument, TokenDropHandler} from "./tokens/token.js";
+import {HLMTokenRuler} from "./tokens/token-ruler.js";
 import {preloadHandlebarsTemplates} from "./utilities/templates.js";
 import {initialiseHelpers} from "./utilities/handlebars.js";
 import {addFshManager} from "./data-files/fsh-manager.js";
@@ -39,6 +44,7 @@ import {IntroDialog} from "./dialogs/intro-dialog.js";
  */
 Hooks.once("init", async function () {
 	console.log(`Initializing Fathomless Gears System`);
+	registerModifierFormat();
 
 	game.fathomlessgears = {
 		HLMActor,
@@ -57,38 +63,56 @@ Hooks.once("init", async function () {
 		condition: HLMConditionModel,
 		internal_pc: HLMInternalPCModel,
 		internal_npc: HLMInternalNPCModel,
-		frame: HLMFrameModel,
+		frame_pc: HLMFrameModel,
 		size: HLMSizeModel,
 		grid: HLMGridModel,
-		template: HLMFishTemplateModel,
-		history: HLMHistoryModel
+		fish_template: HLMFishTemplateModel,
+		history_event: HLMHistoryModel
 	};
 	CONFIG.Token.documentClass = HLMTokenDocument;
 	CONFIG.Token.objectClass = HLMToken;
+	CONFIG.Token.rulerClass = HLMTokenRuler;
 	CONFIG.ActiveEffect.documentClass = HLMActiveEffect;
+	CONFIG.statusEffects = foundry.utils.duplicate(conditions);
 
 	// Register sheet application classes
-	Actors.unregisterSheet("core", ActorSheet);
-	Actors.registerSheet("fathomlessgears", HLMActorSheet, {
-		makeDefault: true
-	});
+	foundry.documents.collections.Actors.registerSheet(
+		"fathomlessgears",
+		HLMActorSheet,
+		{types: ["fisher", "fish"], makeDefault: true}
+	);
 
-	Items.unregisterSheet("core", ItemSheet);
-	Items.registerSheet("fathomlessgears", HLMItemSheet, {
-		makeDefault: true
-	});
+	foundry.documents.collections.Items.registerSheet(
+		"fathomlessgears",
+		HLMItemSheet,
+		{makeDefault: true}
+	);
 
 	//Load templates
 	await preloadHandlebarsTemplates();
 	CONFIG.Combat.initiative = {
-		formula: "20-@attributes.ballast.total + 0.1*@attributes.speed.total",
+		//The speed total leaves out the custom modifier, the ballast total includes it
+		formula:
+			"20-@attributes.ballast.total + 0.1*(@attributes.speed.total + @attributes.speed.values.custom)",
 		decimals: 1
 	};
-	Hooks.on("renderCompendiumDirectory", async (app, html) => {
-		addFshManager(app, html);
+	Hooks.on("renderCompendiumDirectory", async (_app, html) => {
+		addFshManager(html);
 	});
-	Hooks.on("renderActorDirectory", async (app, html) => {
-		addGridHudToSidebar(app, html);
+	Hooks.on("renderActorDirectory", async (_app, html) => {
+		addGridHudToSidebar(html);
+	});
+	// A single global listener for every actor prepared before the condition item
+	// compendium finished loading, rather than one `HLMActor#prepareDerivedData`
+	// registering its own (never-removed) listener on every data-prep cycle.
+	Hooks.on("conditionListReady", () => {
+		setTimeout(() => {
+			const actors = new Set(game.actors);
+			canvas.tokens?.placeables?.forEach((token) => {
+				if (token.actor) actors.add(token.actor);
+			});
+			actors.forEach((actor) => actor.applyConditions());
+		}, 2000);
 	});
 
 	initialiseHelpers();
@@ -110,77 +134,81 @@ Hooks.on("init", async function () {
 		restricted: false, // Restrict this Keybinding to gamemaster only?
 		precedence: CONST.KEYBINDING_PRECEDENCE.NORMAL
 	});
+
+	// Settings must be registered in init so they exist before anything reads them
+	// (v14 pop-outs and early hooks may read settings before ready fires).
+	game.settings.register("fathomlessgears", "gridHUDPosition", {
+		name: "Grid HUD Position",
+		hint: "The position of the grid HUD display",
+		scope: "client",
+		config: true,
+		type: String,
+		choices: {
+			[GRID_HUD_LOCATION.bottomLeft]: "Bottom Left",
+			[GRID_HUD_LOCATION.bottomRight]: "Bottom Right",
+			[GRID_HUD_LOCATION.topLeft]: "Top Left",
+			[GRID_HUD_LOCATION.topRight]: "Top Right"
+		},
+		default: GRID_HUD_LOCATION.topRight,
+		onChange: (_value) => {
+			game.gridHover.refresh();
+		}
+	});
+	game.settings.register("fathomlessgears", "gridHUDOnHover", {
+		name: "Show grid HUD on token hover",
+		hint: "If disabled, the grid HUD will only be visible via the lock hotkey",
+		scope: "client",
+		config: true,
+		type: Boolean,
+		default: true
+	});
+	game.settings.register("fathomlessgears", "gridHUDOnSidebarHover", {
+		name: "Show grid HUD on actor sidebar hover",
+		hint: "If disabled, the grid HUD will only be visible via the lock hotkey",
+		scope: "client",
+		config: true,
+		type: Boolean,
+		default: true
+	});
+	game.settings.register("fathomlessgears", "datafiles", {
+		name: "Source data files",
+		hint: "Stores the datafile sources for frames, internals, sizes, etc",
+		scope: "world",
+		config: false,
+		type: Array,
+		default: [],
+		requiresReload: false
+	});
+	game.settings.register("fathomlessgears", "introComplete", {
+		name: "Has viewed & checked intro dialog",
+		hint: "Stores the datafile sources for frames, internals, sizes, etc",
+		scope: "world",
+		config: false,
+		type: Boolean,
+		default: false,
+		requiresReload: false
+	});
 });
 
 export const system_ready = new Promise((success) => {
 	Hooks.once("ready", async function () {
+		await migrateModifierFormat();
 		MessageHandler.addMessageHandler();
 		RollHandler.addRollHandler();
 		HUDActionCollection.addHUDActions();
 		TokenDropHandler.addTokenDropHandler();
 
-		game.keybindings.initialize();
 		//Post-init stuff goes here
 		const gridCollection = await game.packs.get(
 			"fathomlessgears.grid_type"
 		);
-		gridCollection.configure({ownership: {PLAYER: "NONE"}});
+		if (game.user.isGM) {
+			gridCollection.configure({ownership: {PLAYER: "NONE"}});
+		}
 
-		game.settings.register("fathomlessgears", "gridHUDPosition", {
-			name: "Grid HUD Position",
-			hint: "The position of the grid HUD display",
-			scope: "client",
-			config: true,
-			type: String,
-			choices: {
-				[GRID_HUD_LOCATION.bottomLeft]: "Bottom Left",
-				[GRID_HUD_LOCATION.bottomRight]: "Bottom Right",
-				[GRID_HUD_LOCATION.topLeft]: "Top Left",
-				[GRID_HUD_LOCATION.topRight]: "Top Right"
-			},
-			default: GRID_HUD_LOCATION.topRight,
-			onChange: (_value) => {
-				game.gridHover.refresh();
-			}
-		});
-		game.settings.register("fathomlessgears", "gridHUDOnHover", {
-			name: "Show grid HUD on token hover",
-			hint: "If disabled, the grid HUD will only be visible via the lock hotkey",
-			scope: "client",
-			config: true,
-			type: Boolean,
-			default: true
-		});
-		game.settings.register("fathomlessgears", "gridHUDOnSidebarHover", {
-			name: "Show grid HUD on actor sidebar hover",
-			hint: "If disabled, the grid HUD will only be visible via the lock hotkey",
-			scope: "client",
-			config: true,
-			type: Boolean,
-			default: true
-		});
 		GridHoverHUD.addGridHUD();
 
-		game.settings.register("fathomlessgears", "datafiles", {
-			name: "Source data files",
-			hint: "Stores the datafile sources for frames, internals, sizes, etc",
-			scope: "world",
-			config: false,
-			type: Array,
-			default: [],
-			requiresReload: false
-		});
 		const dataFiles = game.settings.get("fathomlessgears", "datafiles");
-
-		game.settings.register("fathomlessgears", "introComplete", {
-			name: "Has viewed & checked intro dialog",
-			hint: "Stores the datafile sources for frames, internals, sizes, etc",
-			scope: "world",
-			config: false,
-			type: Boolean,
-			default: false,
-			requiresReload: false
-		});
 		const introComplete = game.settings.get(
 			"fathomlessgears",
 			"introComplete"
@@ -190,60 +218,11 @@ export const system_ready = new Promise((success) => {
 			new IntroDialog();
 		}
 
-		CONFIG.statusEffects = foundry.utils.duplicate(conditions);
 		game.availableConditionItems = discoverConditions();
 		addRollableTables();
 		Hooks.callAll("conditionListReady");
-
-		if (game.modules.get("elevationruler").active) {
-			configureElevationRuler();
-		}
 
 		console.log("Ready!");
 		success();
 	});
 });
-
-function configureElevationRuler() {
-	refreshSpeedCategories();
-
-	CONFIG.elevationruler.SPEED.tokenSpeed = function (token) {
-		return token.actor.system.attributes.speed.total;
-	};
-
-	CONFIG.elevationruler.SPEED.maximumCategoryDistance = function (
-		_token,
-		speedCategory,
-		tokenSpeed
-	) {
-		switch (speedCategory.name) {
-			case "single":
-				return speedCategory.multiplier * tokenSpeed;
-			case "double":
-				return speedCategory.multiplier * tokenSpeed;
-		}
-		return Number.POSITIVE_INFINITY;
-	};
-
-	function refreshSpeedCategories() {
-		let single = {
-			name: "single",
-			color: Color.from("#1a4e9d"),
-			multiplier: 1
-		};
-
-		let double = {
-			name: "double",
-			color: Color.from("#0e880e"),
-			multiplier: 2
-		};
-
-		let Unreachable = {
-			name: "unreachable",
-			color: Color.from("#8c1818"),
-			multiplier: Number.POSITIVE_INFINITY
-		};
-
-		CONFIG.elevationruler.SPEED.CATEGORIES = [single, double, Unreachable];
-	}
-}

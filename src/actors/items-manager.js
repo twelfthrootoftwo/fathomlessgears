@@ -67,39 +67,57 @@ export class ItemsManager {
 	}
 
 	/**
+	 * Run a change after any earlier ones on this actor have finished. Each one edits the
+	 * actor and then saves it, so two at once would overwrite each other. The queue is on the
+	 * actor because this manager is replaced whenever the actor's data is prepared.
+	 * @param {Function} change The change to run
+	 * @returns {Promise} Resolves with the result of the change
+	 */
+	queueChange(change) {
+		const result = (this.actor.changeQueue ?? Promise.resolve()).then(
+			change
+		);
+		this.actor.changeQueue = result.catch(() => {});
+		return result;
+	}
+
+	/**
 	 * Directs a new item to the correct process on adding the item to the actor
 	 * @param {Item} item The item to apply
 	 */
 	receiveDrop(item, context) {
-		console.log(item);
+		return this.queueChange(() => this._processDrop(item, context));
+	}
+
+	async _processDrop(item, context) {
 		switch (item.type) {
 			case ITEM_TYPES.size:
-				this.applySize(item);
+				await this.applySize(item);
 				break;
 			case ITEM_TYPES.frame_pc:
-				this.applyFrame(item);
+				await this.applyFrame(item);
 				break;
 			case ITEM_TYPES.internal_pc:
 			case ITEM_TYPES.internal_npc:
-				this.onInternalDrop(item);
+				await this.onInternalDrop(item);
 				break;
 			case ITEM_TYPES.development:
-				this.applyDevelopment(item);
+				await this.applyDevelopment(item);
 				break;
 			case ITEM_TYPES.maneuver:
-				this.applyManeuver(item);
+				await this.applyManeuver(item);
 				break;
 			case ITEM_TYPES.deep_word:
-				this.applyDeepWord(item);
+				await this.applyDeepWord(item);
 				break;
 			case ITEM_TYPES.background:
-				this.applyBackground(item);
+				await this.applyBackground(item);
 				break;
 			case ITEM_TYPES.condition:
-				this.dropCondition(item, context);
+				await this.dropCondition(item, context);
 				break;
 			case ITEM_TYPES.history_event:
-				this.dropHistory(item, context);
+				await this.dropHistory(item, context);
 				break;
 		}
 	}
@@ -110,9 +128,9 @@ export class ItemsManager {
 			item.type == ITEM_TYPES.internal_npc ||
 			item.type == ITEM_TYPES.internal_pc
 		) {
-			this.onInternalRemove(uuid);
+			await this.onInternalRemove(uuid);
 		} else {
-			this._removeItem(uuid);
+			await this.queueChange(() => this._removeItem(uuid));
 		}
 	}
 
@@ -148,34 +166,6 @@ export class ItemsManager {
 			}
 		});
 		return target;
-	}
-
-	async updateModifiedAttributes(item) {
-		const actorDiff = {};
-		Object.keys(item.system.attributes).forEach((key) => {
-			if (Utils.isAttribute(key) && item.system.attributes[key] != 0) {
-				actorDiff[`system.attributes.${key}`] =
-					this.actor.system.attributes[key];
-				if (key == ATTRIBUTES.weight) {
-					actorDiff[`system.attributes.ballast`] =
-						this.actor.system.attributes.ballast;
-				}
-			}
-		});
-		if (item.system.repair_kits) {
-			actorDiff[`system.resources.repair`] =
-				this.actor.system.resources.repair;
-		}
-		if (item.system.marbles) {
-			actorDiff[`system.resources.marbles`] =
-				this.actor.system.resources.marbles;
-		}
-		if (item.system.core_integrity) {
-			actorDiff["system.resources.core"] =
-				this.actor.system.resources.core;
-		}
-
-		await this.actor.update(actorDiff);
 	}
 
 	/**
@@ -254,36 +244,48 @@ export class ItemsManager {
 		if (this.actor.type != ACTOR_TYPES.fisher) return false;
 		//Apply attribute changes
 		Object.keys(frame.system.attributes).forEach((key) => {
-			this.actor.setBaseAttributeValue(key, frame.system.attributes[key]);
+			if (
+				this.actor.setBaseAttributeValue(
+					key,
+					frame.system.attributes[key]
+				)
+			) {
+				actorDiff[`system.attributes.${key}`] =
+					this.actor.system.attributes[key];
+			}
 		});
 		//Remove existing size item
 		if (this.actor.system.frame) {
 			const oldFrame = this.actor.items.get(this.actor.system.frame);
-			this.actor.modifyResourceValue(
-				"repair",
-				-oldFrame.system.repair_kits
-			);
-			this.actor.modifyResourceValue(
-				"core",
-				-oldFrame.system.core_integrity
-			);
-			oldFrame?.delete();
+			//The recorded frame may no longer exist
+			if (oldFrame) {
+				this.actor.modifyResourceValue(
+					"repair",
+					-oldFrame.system.repair_kits
+				);
+				this.actor.modifyResourceValue(
+					"core",
+					-oldFrame.system.core_integrity
+				);
+				oldFrame.delete();
+			}
 		}
 		this.actor.modifyResourceValue("repair", frame.system.repair_kits);
 		this.actor.modifyResourceValue("core", frame.system.core_integrity);
-		await this.updateModifiedAttributes(frame);
+		actorDiff["system.resources.repair"] =
+			this.actor.system.resources.repair;
+		actorDiff["system.resources.core"] = this.actor.system.resources.core;
+		await this.actor.update(actorDiff);
 
 		//Create new size item
 		const item = await Item.create(frame, {parent: this.actor});
-		this.actor.system.frame = item._id;
-		actorDiff["system.frame"] = item._id;
 
 		//Resize token if needed
 		if (item.name == "Jolly Roger") {
 			this.actor.updateDefaultTokenSize(2);
 		}
 
-		await this.actor.update(actorDiff);
+		await this.actor.update({"system.frame": item._id});
 		Hooks.callAll("frameUpdated", this.actor);
 	}
 
@@ -298,7 +300,7 @@ export class ItemsManager {
 				{actor: this.actor, internal: internal}
 			);
 		} else {
-			this.applyInternal(internal);
+			await this.applyInternal(internal);
 		}
 	}
 
@@ -313,7 +315,7 @@ export class ItemsManager {
 				{actor: this.actor, uuid: uuid}
 			);
 		} else {
-			this._removeItem(uuid);
+			await this.queueChange(() => this._removeItem(uuid));
 		}
 	}
 
@@ -372,6 +374,10 @@ export class ItemsManager {
 	 * @param {string} uuid The UUID of the internal to break
 	 */
 	async toggleInternalBroken(uuid) {
+		return this.queueChange(() => this._toggleInternalBroken(uuid));
+	}
+
+	async _toggleInternalBroken(uuid) {
 		const internal = this.actor.items.get(uuid);
 		await internal.toggleBroken();
 
@@ -461,9 +467,8 @@ export class ItemsManager {
 		//Re-retrieve item in case delete has been called twice as a race condition
 		const itemCheck = this.actor.items.get(uuid);
 		if (itemCheck) {
-			setTimeout(async () => {
-				await item.delete();
-			}, 100);
+			//Awaited so that no queued change can still find the item
+			await item.delete();
 		}
 
 		if (isInternal) {
@@ -564,7 +569,7 @@ export class ItemsManager {
 
 	async applyBackground(background) {
 		if (this.actor.type == ACTOR_TYPES.fisher) {
-			this.applyBackgroundSystem(background.system);
+			await this.applyBackgroundSystem(background.system);
 		}
 	}
 
@@ -616,13 +621,9 @@ export class ItemsManager {
 			await this._removeItem(oldTemplate._id);
 
 			//Template weight is stored as a bonus
-			if (foundry.utils.isNewerVersion(game.version, 14)) {
-				const modifierAddress = `system.attributes.weight.values.bonus.${oldTemplate._id}`;
-				await this.actor.update({[modifierAddress]: -del});
-			} else {
-				const modifierAddress = `system.attributes.weight.values.bonus.-=${oldTemplate._id}`;
-				await this.actor.update({[modifierAddress]: null});
-			}
+			const weight = this.actor.system.attributes.weight;
+			delete weight.values.bonus[oldTemplate._id];
+			await this.actor.update({"system.attributes.weight": weight});
 		}
 	}
 
@@ -656,10 +657,9 @@ export class ItemsManager {
 		this.actor.system.attributes.weight.values.bonus[newTemplate._id] =
 			templateWeight;
 
-		this.actor.update({
-			"system.attributes.weight": this.actor.system.attributes.weight
+		await this.actor.update({
+			"system.attributes": this.actor.system.attributes
 		});
-		this.updateModifiedAttributes(newTemplate);
 
 		Hooks.callAll("templateUpdated", this.actor);
 	}
@@ -842,8 +842,15 @@ export class ItemsManager {
 	}
 
 	async toggleInjuryHealed(id) {
+		return this.queueChange(() => this._toggleInjuryHealed(id));
+	}
+
+	async _toggleInjuryHealed(id) {
 		let item = this.actor.items.get(id);
-		if (item.system.healed) {
+		if (!item) return;
+		//Read before saving, as another user may change it in the meantime
+		const healed = item.system.healed;
+		if (healed) {
 			for (const key of Object.keys(item.system.attributes)) {
 				if (
 					Utils.isAttribute(key) &&
@@ -871,28 +878,10 @@ export class ItemsManager {
 		//Recalculates totals (including condition modifiers) and persists the
 		//result, which triggers a re-render of any open sheet with fresh data.
 		await this.actor.calculateAttributeTotals();
-		await item.update({"system.healed": !item.system.healed});
+		await item.update({"system.healed": !healed});
 	}
 
 	async clearConditions() {
-		Object.values(this.actor.attributesWithConditions).forEach(
-			(attribute) => {
-				let delIndex = -1;
-				let index = 0;
-				attribute.values.standard.additions.forEach((modifier) => {
-					if (modifier.type === "condition") {
-						delIndex = index;
-					}
-					index += 1;
-				});
-				if (delIndex >= 0) {
-					attribute.values.standard.additions.splice(delIndex, 1);
-					this.actor.attributesWithConditions[attribute.key] =
-						this.actor.calculateAttributeData(attribute);
-				}
-			}
-		);
-
 		for (const effect of this.actor.effects) {
 			if (effect.statuses.has("ballast")) continue;
 			await effect.delete();

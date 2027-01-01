@@ -1,6 +1,21 @@
 {
 	"ROLL": "Roll",
 
+	"TYPES.Actor.fisher": "Fisher",
+	"TYPES.Actor.fish": "Fish",
+	"TYPES.Item.tag": "Internal Tag",
+	"TYPES.Item.condition": "Condition",
+	"TYPES.Item.internal_pc": "Gear Internal",
+	"TYPES.Item.internal_npc": "Fish Internal",
+	"TYPES.Item.frame_pc": "Gear Frame",
+	"TYPES.Item.size": "Fish Size Category",
+	"TYPES.Item.grid": "Grid Type",
+	"TYPES.Item.development": "Development",
+	"TYPES.Item.maneuver": "Maneuver",
+	"TYPES.Item.deep_word": "Deep Word",
+	"TYPES.Item.background": "Background",
+	"TYPES.Item.fish_template": "Fish Template",
+	"TYPES.Item.history_event": "History Event",
 	"ACTORTYPE.fisher": "Fisher",
 	"ACTORTYPE.fish": "Fish",
 
@@ -203,5 +218,6 @@
 	"TAG.failure": "Failure",
 
 	"IMPORT.import": "Import",
-	"IMPORT.useName": "Use imported actor name"
+	"IMPORT.useName": "Use imported actor name",
+	"IMPORT.refill": "Refill repair kits, core and marbles"
 }
