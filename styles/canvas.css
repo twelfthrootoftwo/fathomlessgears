@@ -4,6 +4,7 @@
 	position: absolute;
 	width: 480px;
 	height: 400px;
+	color: var(--color-text-dark-1);
 	background-color: #ffffff90;
 	/* right: matches the sidebar's own expand/collapse duration (250ms, see
 	   #sidebar-content in Foundry core) so the HUD slides in sync with it instead

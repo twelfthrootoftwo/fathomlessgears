@@ -195,7 +195,7 @@ export class HLMActorSheet extends ActorSheet {
 				CONST.DOCUMENT_OWNERSHIP_LEVELS.OWNER
 			)
 		) {
-			Utils.activateButtons(html);
+			Utils.activateButtons(html[0]);
 			// html.find(".card-body").each(function () {
 			// 	this.classList.add("interactable");
 			// });
@@ -221,7 +221,7 @@ export class HLMActorSheet extends ActorSheet {
 		);
 		html.find(".maneuver-checkbox").click(this.toggleManeuver.bind(this));
 		if (this.actor.getFlag("fathomlessgears", "interactiveGrid")) {
-			html = this.actor.grid.activateListeners(html);
+			this.actor.grid.activateListeners(html[0]);
 		}
 		if (this.actor.type === ACTOR_TYPES.fisher) {
 			html.find(".meltdown-button").click(this.rollMeltdown.bind(this));

@@ -718,6 +718,7 @@ eg messages, internal popout from grid HUD
 
 	& .card-name {
 		font-size: var(--font-size-14);
+		color: inherit;
 		margin: 0px 3px;
 		padding: 1px 0px;
 		border: none;

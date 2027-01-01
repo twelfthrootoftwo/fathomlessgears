@@ -11,6 +11,14 @@
 	background: var(--color-bg-dialog);
 	color: var(--color-text-dark-1);
 }
+.fsh-content-manager-button {
+	flex-basis: 100%;
+	margin-top: 5px;
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	gap: 4px;
+}
 input.sheet-input {
 	border: none;
 	border-bottom: 1px solid var(--color-border-light-primary);

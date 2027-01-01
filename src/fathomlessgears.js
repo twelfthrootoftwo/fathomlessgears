@@ -92,6 +92,12 @@ Hooks.once("init", async function () {
 		formula: "20-@attributes.ballast.total + 0.1*@attributes.speed.total",
 		decimals: 1
 	};
+	Hooks.on("renderCompendiumDirectory", async (_app, html) => {
+		addFshManager(html);
+	});
+	Hooks.on("renderActorDirectory", async (_app, html) => {
+		addGridHudToSidebar(html);
+	});
 	// A single global listener for every actor prepared before the condition item
 	// compendium finished loading, rather than one `HLMActor#prepareDerivedData`
 	// registering its own (never-removed) listener on every data-prep cycle.
@@ -103,12 +109,6 @@ Hooks.once("init", async function () {
 			});
 			actors.forEach((actor) => actor.applyConditions());
 		}, 2000);
-	});
-	Hooks.on("renderCompendiumDirectory", async (app, html) => {
-		addFshManager(app, html);
-	});
-	Hooks.on("renderActorDirectory", async (app, html) => {
-		addGridHudToSidebar(app, html);
 	});
 
 	initialiseHelpers();
