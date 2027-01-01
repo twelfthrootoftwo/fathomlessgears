@@ -9,10 +9,10 @@
                 Weight: {{attribute.values.standard.weight}}<br>
             {{/if}}
             {{#each attribute.values.standard.additions}}
-                {{this.label}}: {{this.value}}<br>
+                {{#if this.value}}{{this.label}}: {{this.value}}<br>{{/if}}
             {{/each}}
             {{#each attribute.values.bonus}}
-                {{this.label}}: {{this.value}}<br>
+                {{#if this.value}}{{this.label}}: {{this.value}}<br>{{/if}}
             {{/each}}
         </div>
     </div>

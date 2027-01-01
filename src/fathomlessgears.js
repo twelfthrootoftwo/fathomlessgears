@@ -1,5 +1,9 @@
 // Import Modules
 import {HLMActor} from "./actors/actor.js";
+import {
+	migrateModifierFormat,
+	registerModifierFormat
+} from "./actors/modifier-migration.js";
 import {HLMItem} from "./items/item.js";
 import {HLMActorSheet} from "./sheets/actor-sheet.js";
 import {HLMActiveEffect} from "./conditions/active-effect.js";
@@ -39,6 +43,7 @@ import {IntroDialog} from "./dialogs/intro-dialog.js";
  */
 Hooks.once("init", async function () {
 	console.log(`Initializing Fathomless Gears System`);
+	registerModifierFormat();
 
 	game.fathomlessgears = {
 		HLMActor,
@@ -84,6 +89,18 @@ Hooks.once("init", async function () {
 		formula: "20-@attributes.ballast.total + 0.1*@attributes.speed.total",
 		decimals: 1
 	};
+	// A single global listener for every actor prepared before the condition item
+	// compendium finished loading, rather than one `HLMActor#prepareDerivedData`
+	// registering its own (never-removed) listener on every data-prep cycle.
+	Hooks.on("conditionListReady", () => {
+		setTimeout(() => {
+			const actors = new Set(game.actors);
+			canvas.tokens?.placeables?.forEach((token) => {
+				if (token.actor) actors.add(token.actor);
+			});
+			actors.forEach((actor) => actor.applyConditions());
+		}, 2000);
+	});
 	Hooks.on("renderCompendiumDirectory", async (app, html) => {
 		addFshManager(app, html);
 	});
@@ -114,6 +131,7 @@ Hooks.on("init", async function () {
 
 export const system_ready = new Promise((success) => {
 	Hooks.once("ready", async function () {
+		await migrateModifierFormat();
 		MessageHandler.addMessageHandler();
 		RollHandler.addRollHandler();
 		HUDActionCollection.addHUDActions();

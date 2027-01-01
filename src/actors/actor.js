@@ -1,5 +1,6 @@
 import {Utils} from "../utilities/utils.js";
 import {AttackHandler} from "../actions/attack.js";
+import {deletionEntry} from "../utilities/compat.js";
 import {
 	ACTOR_TYPES,
 	ATTRIBUTES,
@@ -55,18 +56,8 @@ export class HLMActor extends Actor {
 
 		this.itemsManager = new ItemsManager(this);
 
-		Hooks.on("conditionListReady", () => {
-			setTimeout(() => {
-				this.applyConditions();
-			}, 2000);
-		});
-
 		this.system.attributes.ballast = this.calculateBallast();
-
-		//Conditions are applied above in calculateBallast if isOwner is true
-		// if (!this.isOwner) {
-		// 	this.applyConditions();
-		// }
+		this.applyConditions();
 	}
 
 	/** @inheritdoc */
@@ -106,66 +97,98 @@ export class HLMActor extends Actor {
 	}
 
 	/** @inheritdoc */
-	applyActiveEffects() {
-		this.applyConditions();
-		super.applyActiveEffects();
-	}
-
-	/** @inheritdoc */
 	async update(data, options) {
 		for (const [key, value] of Object.entries(data)) {
 			if (key == "system.attributes") {
-				console.log("Updating all attributes");
 				//All attributes
-				for (let [attrKey, attrData] of Object.entries(value)) {
-					let modifiers = attrData.values.standard.additions;
-					attrData.values.standard.additions = Object.fromEntries(
-						Object.entries(modifiers).filter(
-							([_key, mod]) => mod.type != "condition"
-						)
-					);
-					attrData = this.calculateAttributeData(attrData);
-					value[attrKey] = attrData;
-				}
-				data[key] = value;
-			} else if (key.indexOf("system.attributes") > -1 && value?.values) {
+				data[key] = this._prepareAttributes(value);
+			} else if (key.startsWith("system.attributes.")) {
 				//One attribute
-				let modifiers = value.values.standard.additions;
-				value.values.standard.additions = Object.fromEntries(
-					Object.entries(modifiers).filter(
-						([_key, mod]) => mod.type != "condition"
-					)
-				);
-				const attrData = this.calculateAttributeData(value);
-				data[key] = attrData;
-			} else if (key == "system") {
-				//Generic system object
-				console.log("Updating system object");
-				let attrObject = value.attributes;
-				for (let [attrKey, attrData] of Object.entries(attrObject)) {
-					let modifiers = attrData.values.standard.additions;
-					attrData.values.standard.additions = Object.fromEntries(
-						Object.entries(modifiers).filter(
-							([_key, mod]) => mod.type != "condition"
-						)
-					);
-					attrData = this.calculateAttributeData(attrData);
-					attrObject[attrKey] = attrData;
-				}
-				value.attributes = attrObject;
-				data[key] = value;
+				data[key] = this._prepareAttribute(key.split(".")[2], value);
+			} else if (key == "system" && value?.attributes) {
+				//Generic system object. A live model casts to its stored source, which
+				//drops changes made in place
+				const system =
+					value instanceof foundry.abstract.DataModel
+						? value.toObject(false)
+						: {...value};
+				system.attributes = this._prepareAttributes(value.attributes);
+				data[key] = system;
 			}
 		}
-		await super.update(data, options);
-		setTimeout(() => {
-			for (let app of Object.values(this.apps)) {
-				if (!app.closing && (app._state === 1 || app._state === 2)) {
-					//rendering or rendered
-					app.render();
-				}
+		const result = await super.update(data, options);
+		//Not awaited, as it waits for condition counters to be saved
+		this.applyConditions();
+		return result;
+	}
+
+	/**
+	 * Recalculate every attribute in an object of attributes, and prepare it for saving
+	 * @param {object} attributes Attribute data keyed by attribute
+	 */
+	_prepareAttributes(attributes) {
+		return Object.fromEntries(
+			Object.entries(attributes).map(([key, attrData]) => [
+				key,
+				this._prepareAttribute(key, attrData)
+			])
+		);
+	}
+
+	/**
+	 * Recalculate one attribute without its condition modifiers, and prepare it for saving.
+	 * Partial data (such as a sheet submission) is returned unchanged.
+	 * @param {ATTRIBUTE} key The attribute
+	 * @param {object} attrData Data for the attribute
+	 * @returns The data to save
+	 */
+	_prepareAttribute(key, attrData) {
+		const standard = attrData?.values?.standard;
+		if (!standard?.additions || typeof standard.base != "number") {
+			return attrData;
+		}
+		for (const [source, modifier] of Object.entries(standard.additions)) {
+			if (modifier.type == "condition") delete standard.additions[source];
+		}
+		const result = foundry.utils.deepClone(
+			this.calculateAttributeData(attrData)
+		);
+		const saved = this._source.system.attributes[key]?.values;
+		result.values.standard.additions = this._prepareModifiers(
+			standard.additions,
+			saved?.standard.additions
+		);
+		if (attrData.values.bonus) {
+			result.values.bonus = this._prepareModifiers(
+				attrData.values.bonus,
+				saved?.bonus
+			);
+		}
+		return result;
+	}
+
+	/**
+	 * Foundry merges objects when saving, so a modifier that is only missing from the new
+	 * list would stay in the saved data. Mark those to be removed.
+	 * @param {object} modifiers The modifiers to save, keyed by source
+	 * @param {object} saved The modifiers in the saved data, keyed by source
+	 */
+	_prepareModifiers(modifiers, saved = {}) {
+		const result = {};
+		for (const [source, modifier] of Object.entries(modifiers)) {
+			result[source] = {...modifier};
+		}
+		for (const [source, modifier] of Object.entries(saved)) {
+			if (source in modifiers) continue;
+			if (this.isToken) {
+				//An unlinked token cannot record the removal of something it inherits
+				//from its base actor, so cancel it out instead
+				result[source] = {...modifier, value: 0};
+			} else {
+				Object.assign(result, deletionEntry(source));
 			}
-		}, 100);
-		// await this.applyConditions();
+		}
+		return result;
 	}
 
 	/**
@@ -360,13 +383,14 @@ export class HLMActor extends Actor {
 					//Wait for the value to be saved
 					await new Promise((resolve) => setTimeout(resolve, 500));
 					activeEffect = fromUuidSync(activeEffect.uuid);
+					//Removed while waiting
+					if (!activeEffect) continue;
 				}
 				if (
 					Array.from(game.availableConditionItems?.keys()).includes(
 						conditionName
 					)
 				) {
-					console.log("Applying condition");
 					await this.applySingleActiveEffect(activeEffect);
 				}
 			}
@@ -391,9 +415,11 @@ export class HLMActor extends Actor {
 	}
 
 	async applySingleActiveEffect(activeEffect) {
-		const counterValue = activeEffect.getCounterValue()
-			? activeEffect.getCounterValue()
-			: await this.getPairedTokenValue(activeEffect);
+		//A condition added without a counter counts as 1
+		const counterValue =
+			activeEffect.getCounterValue() ??
+			(await this.getPairedTokenValue(activeEffect)) ??
+			1;
 
 		const effectValue = Math.max(Math.min(counterValue, 3), -3);
 
@@ -443,9 +469,13 @@ export class HLMActor extends Actor {
 		Object.keys(this.system.attributes).forEach((key) => {
 			updateData[key] = this.calculateSingleAttribute(key);
 		});
-		await this.applyConditions();
 		if (this._id && updateSource) {
+			//Saved before anything is awaited: the save deletes modifiers missing from
+			//this data, which would include any added in the meantime
 			await this.update({"system.attributes": updateData});
+			await this.updatingConditionsPromise;
+		} else {
+			await this.applyConditions();
 		}
 	}
 
@@ -550,25 +580,11 @@ export class HLMActor extends Actor {
 	 * @param {string} source The id of the modifier to remove (usually the id of the object that created it)
 	 */
 	async removeAttributeModifier(key, source) {
-		const targetAttribute = this.system.attributes[key];
-		if (targetAttribute.values.standard.additions[source]) {
-			if (foundry.utils.isNewerVersion(game.version, 14)) {
-				const modifierAddress = `system.attributes.${key}.values.standard.additions.${source}`;
-				await this.update({[modifierAddress]: -del});
-			} else {
-				const modifierAddress = `system.attributes.${key}.values.standard.additions.-=${source}`;
-				await this.update({[modifierAddress]: null});
-			}
-			this.system.attributes[key] = this.calculateSingleAttribute(key);
-			await this.update({
-				[`system.attributes.${key}.total`]:
-					this.system.attributes[key].total
-			});
-			return true;
-		} else {
-			console.log(`Could not find modifier ${source}`);
-			return false;
-		}
+		if (!this.removeAttributeModifierLocal(key, source)) return false;
+		await this.update({
+			[`system.attributes.${key}`]: this.system.attributes[key]
+		});
+		return true;
 	}
 
 	/**
@@ -715,14 +731,17 @@ export class HLMActor extends Actor {
 	 * Switch this actor from interactive to image grid
 	 */
 	async removeInteractiveGrid() {
-		this.grid = null;
 		let targetGridString =
 			"systems/fathomlessgears/assets/blank-grid-fish.jpg";
 		if (this.type == ACTOR_TYPES.fisher) {
 			targetGridString = "systems/fathomlessgears/assets/blank-grid.jpg";
 		}
-		this.setFlag("fathomlessgears", "interactiveGrid", false);
-		await this.update({"system.grid": targetGridString});
+		//One update: without the flag, the sheet uses system.grid as an image path
+		await this.update({
+			"system.grid": targetGridString,
+			"flags.fathomlessgears.interactiveGrid": false
+		});
+		this.grid = null;
 	}
 
 	/**
@@ -732,8 +751,10 @@ export class HLMActor extends Actor {
 	 */
 	async applyInternalDeactivateGrid(proceed, args) {
 		if (proceed) {
-			await args.actor.removeInteractiveGrid();
-			args.actor.itemsManager.applyInternal(args.internal);
+			await args.actor.itemsManager.queueChange(async () => {
+				await args.actor.removeInteractiveGrid();
+				await args.actor.itemsManager.applyInternal(args.internal);
+			});
 		}
 	}
 
@@ -744,8 +765,10 @@ export class HLMActor extends Actor {
 	 */
 	async removeInternalDeactivateGrid(proceed, args) {
 		if (proceed) {
-			await args.actor.removeInteractiveGrid();
-			args.actor.itemsManager._removeItem(args.uuid);
+			await args.actor.itemsManager.queueChange(async () => {
+				await args.actor.removeInteractiveGrid();
+				await args.actor.itemsManager._removeItem(args.uuid);
+			});
 		}
 	}
 
@@ -755,8 +778,11 @@ export class HLMActor extends Actor {
 	 */
 	async assignInteractiveGrid(gridObject) {
 		this.grid = gridObject;
-		await this.update({"system.grid": gridObject.toJson()});
-		await this.setFlag("fathomlessgears", "interactiveGrid", true);
+		//One update: without the flag, the sheet uses system.grid as an image path
+		await this.update({
+			"system.grid": gridObject.toJson(),
+			"flags.fathomlessgears.interactiveGrid": true
+		});
 	}
 
 	/**

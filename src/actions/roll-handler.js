@@ -23,7 +23,9 @@ export class RollHandler {
 
 	startRollDialog(actor, attributeKey, internalId, actionCode) {
 		const modifiers = [];
-		const attribute = actor.attributesWithConditions[attributeKey];
+		//Not set until conditions are first applied
+		const attribute = (actor.attributesWithConditions ??
+			actor.system.attributes)[attributeKey];
 		modifiers.push(
 			new RollElement(
 				attribute.values.standard.base,
@@ -33,6 +35,8 @@ export class RollHandler {
 			)
 		);
 		Object.values(attribute.values.standard.additions).forEach((term) => {
+			//Cancelled on an unlinked token
+			if (term.value == 0) return;
 			modifiers.push(
 				RollElement.attributeElementToRollElement(
 					term,
@@ -42,6 +46,7 @@ export class RollHandler {
 			);
 		});
 		Object.values(attribute.values.bonus).forEach((term) => {
+			if (term.value == 0) return;
 			modifiers.push(
 				RollElement.attributeElementToRollElement(
 					term,

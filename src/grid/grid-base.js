@@ -154,12 +154,16 @@ export class Grid {
 	 * @param {*} gridIntact Whether the internal is intact or not according to the grid
 	 */
 	async checkInternal(uuid, gridIntact) {
-		const internal = await this.actor.items.get(uuid);
-		const recordIntact = !(await internal.isBroken());
-		if (recordIntact != gridIntact) {
-			await this.actor.itemsManager.toggleInternalBroken(uuid);
-			this.renderInternal(uuid);
-		}
+		//Compare inside the queue: an earlier change may not have been saved yet
+		await this.actor.itemsManager.queueChange(async () => {
+			const internal = this.actor.items.get(uuid);
+			if (!internal) return;
+			const recordIntact = !(await internal.isBroken());
+			if (recordIntact != gridIntact) {
+				await this.actor.itemsManager._toggleInternalBroken(uuid);
+				this.renderInternal(uuid);
+			}
+		});
 	}
 
 	//Callback for clicking a grid space on the sheet

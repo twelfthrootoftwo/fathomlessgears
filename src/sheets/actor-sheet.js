@@ -75,9 +75,12 @@ export class HLMActorSheet extends ActorSheet {
 		//Split attribute types
 		context.rolled = {};
 		context.flat = {};
-		for (const [key, value] of Object.entries(
-			context.actor.attributesWithConditions
-		)) {
+		//Not set until conditions are first applied, e.g. just after creation or a reload.
+		//The sheet refreshes once they are.
+		const attributes =
+			context.actor.attributesWithConditions ??
+			context.actor.toObject().system.attributes;
+		for (const [key, value] of Object.entries(attributes)) {
 			value.label = Utils.getLocalisedAttributeLabel(key);
 			if (key == "ballast") {
 				context.ballast = value;
@@ -436,11 +439,13 @@ export class HLMActorSheet extends ActorSheet {
 		this.loading = true;
 		this.render();
 		const preparedData = JSON.parse(fileData);
-		populateActorFromGearwright(
-			this.actor,
-			preparedData,
-			options?.importNameFlag
-		).then(() => {
+		const importActor = () =>
+			populateActorFromGearwright(
+				this.actor,
+				preparedData,
+				options?.importNameFlag
+			);
+		this.actor.itemsManager.queueChange(importActor).then(() => {
 			this.loading = false;
 			//Small delay to allow for the sheet to load post updates
 			setTimeout(() => {

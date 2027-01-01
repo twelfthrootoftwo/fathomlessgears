@@ -10,7 +10,10 @@ export class AttackHandler {
 		await attackRoll.evaluate();
 		const hitResult = AttackHandler.determineHitMargin(
 			attackRoll,
-			defender.attributesWithConditions[rollParams.defenceKey],
+			//Not set until conditions are first applied
+			(defender.attributesWithConditions ?? defender.system.attributes)[
+				rollParams.defenceKey
+			],
 			AttackHandler.canCrit(rollParams.attribute),
 			rollParams.cover
 		);
