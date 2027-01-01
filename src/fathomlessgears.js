@@ -62,11 +62,11 @@ Hooks.once("init", async function () {
 		condition: HLMConditionModel,
 		internal_pc: HLMInternalPCModel,
 		internal_npc: HLMInternalNPCModel,
-		frame: HLMFrameModel,
+		frame_pc: HLMFrameModel,
 		size: HLMSizeModel,
 		grid: HLMGridModel,
-		template: HLMFishTemplateModel,
-		history: HLMHistoryModel
+		fish_template: HLMFishTemplateModel,
+		history_event: HLMHistoryModel
 	};
 	CONFIG.Token.documentClass = HLMTokenDocument;
 	CONFIG.Token.objectClass = HLMToken;
