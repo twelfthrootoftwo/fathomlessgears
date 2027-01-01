@@ -34,6 +34,7 @@ export class FileUploader extends foundry.applications.api.HandlebarsApplication
 	async _prepareContext(options) {
 		const context = await super._prepareContext(options);
 		context.importName = this.uploaderOptions?.importNameOption;
+		context.refill = this.uploaderOptions?.refillOption;
 		return context;
 	}
 
@@ -52,6 +53,13 @@ export class FileUploader extends foundry.applications.api.HandlebarsApplication
 				.addEventListener("change", () => {
 					this.uploaderOptions.importNameFlag =
 						!this.uploaderOptions.importNameFlag;
+				});
+		}
+		if (this.uploaderOptions?.refillOption) {
+			this.element
+				.querySelector(".refill-checkbox")
+				.addEventListener("change", (ev) => {
+					this.uploaderOptions.refillFlag = ev.target.checked;
 				});
 		}
 	}

@@ -91,7 +91,9 @@ Hooks.once("init", async function () {
 	//Load templates
 	await preloadHandlebarsTemplates();
 	CONFIG.Combat.initiative = {
-		formula: "20-@attributes.ballast.total + 0.1*@attributes.speed.total",
+		//The speed total leaves out the custom modifier, the ballast total includes it
+		formula:
+			"20-@attributes.ballast.total + 0.1*(@attributes.speed.total + @attributes.speed.values.custom)",
 		decimals: 1
 	};
 	Hooks.on("renderCompendiumDirectory", async (_app, html) => {

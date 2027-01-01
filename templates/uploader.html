@@ -12,4 +12,10 @@
             <p class="activated-text font-12">{{localize "IMPORT.useName"}}</p>
         </div>
     {{/if}}
+    {{#if refill}}
+        <div class="flex-row">
+            <input class="inline-checkbox refill-checkbox" type="checkbox">
+            <p class="activated-text font-12">{{localize "IMPORT.refill"}}</p>
+        </div>
+    {{/if}}
 </div>

@@ -218,5 +218,6 @@
 	"TAG.failure": "Failure",
 
 	"IMPORT.import": "Import",
-	"IMPORT.useName": "Use imported actor name"
+	"IMPORT.useName": "Use imported actor name",
+	"IMPORT.refill": "Refill repair kits, core and marbles"
 }

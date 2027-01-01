@@ -465,7 +465,13 @@ export class HLMActorSheet extends foundry.applications.api.HandlebarsApplicatio
 		if (!this.testOwnership()) {
 			return false;
 		}
-		new FileUploader(this, {importNameOption: true});
+		new FileUploader(this, {
+			importNameOption: true,
+			//A first import always starts full
+			refillOption:
+				this.actor.type == ACTOR_TYPES.fisher &&
+				this.actor.getFlag("fathomlessgears", "initialised")
+		});
 	}
 
 	async onFileLoaded(fileData, _fileName, options) {
@@ -477,7 +483,8 @@ export class HLMActorSheet extends foundry.applications.api.HandlebarsApplicatio
 			populateActorFromGearwright(
 				this.actor,
 				preparedData,
-				options?.importNameFlag
+				options?.importNameFlag,
+				options?.refillFlag
 			);
 		this.actor.itemsManager.queueChange(importActor).then(() => {
 			this.loading = false;
