@@ -1,5 +1,4 @@
 import {ITEM_TYPES} from "../constants.js";
-import {Utils} from "../utilities/utils.js";
 
 /**
  * A record identifying which uploaded data file an item or setting entry came from.
@@ -77,9 +76,8 @@ async function retrieveOrCreateCompendium(compendiumName) {
 			await foundry.documents.collections.CompendiumCollection.createCompendium(
 				{
 					name: compendiumName,
-					label: Utils.getLocalisedItemType(compendiumName),
+					label: game.i18n.localize(`ITEMTYPE.${compendiumName}`),
 					system: "fathomlessgears",
-					path: ["packs/", compendiumName].join(),
 					type: "Item"
 				}
 			);

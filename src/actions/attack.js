@@ -1,5 +1,6 @@
 import {Utils} from "../utilities/utils.js";
 import {ACTOR_TYPES, ATTRIBUTES, HIT_TYPE, COVER_STATES} from "../constants.js";
+import {renderTemplate} from "../utilities/compat.js";
 
 export class AttackHandler {
 	static async rollToHit(rollParams, defender) {

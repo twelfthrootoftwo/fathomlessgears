@@ -1,6 +1,7 @@
 import {ACTOR_TYPES} from "../constants.js";
 import {Utils} from "../utilities/utils.js";
 import {constructCollapsibleRollMessage} from "../actions/collapsible-roll.js";
+import {renderTemplate} from "../utilities/compat.js";
 
 export class ReelHandler {
 	static async reel(rollParams, target) {

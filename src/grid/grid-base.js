@@ -1,5 +1,6 @@
 import {GridSpace} from "./grid-space.js";
 import {Utils} from "../utilities/utils.js";
+import {renderTemplate} from "../utilities/compat.js";
 import {
 	ACTOR_TYPES,
 	SECTION_REGION_INDICES,

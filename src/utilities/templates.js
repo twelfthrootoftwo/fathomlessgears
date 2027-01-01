@@ -1,3 +1,5 @@
+import {loadTemplates} from "./compat.js";
+
 /**
  * Handlebars templates preloader
  * @return {Promise}

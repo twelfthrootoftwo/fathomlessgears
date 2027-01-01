@@ -1,6 +1,7 @@
 import {ITEM_TYPES, ATTRIBUTES, ATTRIBUTE_KEY_MAP} from "../constants.js";
 import {Utils} from "../utilities/utils.js";
 import {testFieldsExist} from "./import-validator.js";
+import {renderTemplate} from "../utilities/compat.js";
 
 /**
  * Records data for a tag on a specific internal (including value if it has one)

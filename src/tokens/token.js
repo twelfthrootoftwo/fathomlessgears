@@ -1,16 +1,17 @@
 import {BALLAST_TOKEN_CONDITIONS} from "../conditions/conditions.js";
+import {getTokenEffectsToDraw} from "../utilities/compat.js";
 
 /**
  * Extend the base TokenDocument to support resource type attributes.
- * @extends {TokenDocument}
+ * @extends {foundry.documents.TokenDocument}
  */
-export class HLMTokenDocument extends TokenDocument {}
+export class HLMTokenDocument extends foundry.documents.TokenDocument {}
 
 /**
  * Extend the base Token class to implement additional system-specific logic.
- * @extends {Token}
+ * @extends {foundry.canvas.placeables.Token}
  */
-export class HLMToken extends Token {
+export class HLMToken extends foundry.canvas.placeables.Token {
 	_onHoverIn(...args) {
 		super._onHoverIn(...args);
 		game.hoveredToken = this;
@@ -21,7 +22,17 @@ export class HLMToken extends Token {
 		game.hoveredToken = null;
 	}
 	/**
-	 * A copy of a core function with a small modification to filter non-aplicable effects
+	 * Draw the effect icons applicable to this token (see `filterEffectList`). Kept as a
+	 * v12-core-derived reimplementation rather than delegating to `super._drawEffects()`
+	 * via a temporarily-shadowed actor effect getter: the shared Actor document is read
+	 * directly by other code that can run concurrently with an `await` inside this method
+	 * - notably `HLMActor#applyConditions` (src/actors/actor.js), which reads that same
+	 * actor's effects whenever one changes, which is exactly when a redraw like this one
+	 * is also triggered. Shadowing the real actor's
+	 * property (even temporarily, even restored in a `finally`) would let that unrelated
+	 * read observe this token's filtered subset instead of the actor's real effect list.
+	 * Only the effect-list source has changed from the pre-migration version of this
+	 * method: see `getTokenEffectsToDraw` for the v13/v14 split it replaces.
 	 * @override
 	 */
 	async _drawEffects() {
@@ -34,8 +45,9 @@ export class HLMToken extends Token {
 		this.effects.overlay = null;
 
 		// Categorize new effects
-		let activeEffects = this.actor?.temporaryEffects || [];
-		activeEffects = this.filterEffectList(activeEffects);
+		const activeEffects = this.filterEffectList(
+			getTokenEffectsToDraw(this)
+		);
 		const overlayEffect = activeEffects.findLast(
 			(e) => e.img && e.getFlag("core", "overlay")
 		);
@@ -102,20 +114,8 @@ export class TokenDropHandler {
 }
 
 function getTokenAtPosition(position) {
-	let tokenList = canvas.tokens.placeables.map((token) => token.document);
-
-	return tokenList.find((token) => withinBoundaries(token, position));
-}
-
-function withinBoundaries(token, position) {
-	let xWidth = token.width * token.parent.dimensions.size;
-	let yWidth = token.height * token.parent.dimensions.size;
-	let tokenCentre = {x: token.x + xWidth / 2, y: token.y + yWidth / 2};
-
-	let difference = [tokenCentre.x - position.x, tokenCentre.y - position.y];
-
-	return (
-		Math.abs(difference[0]) <= xWidth / 2 &&
-		Math.abs(difference[1]) <= yWidth / 2
-	);
+	const token = canvas.tokens.placeables
+		.filter((t) => t.visible)
+		.find((t) => t.bounds.contains(position.x, position.y));
+	return token?.document;
 }

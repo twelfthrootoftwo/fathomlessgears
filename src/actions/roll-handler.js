@@ -1,6 +1,7 @@
 import {RollElement, RollDialog} from "../dialogs/roll-dialog.js";
 import {ReelHandler} from "./reel.js";
 import {constructCollapsibleRollMessage} from "./collapsible-roll.js";
+import {renderTemplate} from "../utilities/compat.js";
 import {
 	ATTRIBUTES,
 	ROLL_MODIFIER_TYPE,

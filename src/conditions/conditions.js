@@ -260,21 +260,6 @@ export function discoverConditions() {
 	return foundConditions;
 }
 
-/**
- * Searches the list of token condition effects for a match to a given condition name
- * @param {string} effectName The name to search for (usually from the condition item's statuses)
- * @returns the effect associated with the condition
- */
-export function findConditionEffect(effectName) {
-	let targetEffect = null;
-	conditions.forEach((effect) => {
-		if (effect.id == effectName) {
-			targetEffect = effect;
-		}
-	});
-	return targetEffect;
-}
-
 export async function findConditionFromStatus(status) {
 	return game.availableConditionItems.get(status);
 }

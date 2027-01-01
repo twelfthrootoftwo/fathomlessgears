@@ -3,6 +3,7 @@ import {ACTOR_TYPES} from "../constants.js";
 import {actionText} from "./basic-action-data.js";
 import {ReserveApDialog} from "../dialogs/reserve-ap-dialog.js";
 import {NarrativeRollDialog} from "../dialogs/narrative-dialog.js";
+import {renderTemplate} from "../utilities/compat.js";
 
 export class HUDActionCollection {
 	static addHUDActions() {
@@ -51,8 +52,15 @@ export class HUDActionCollection {
 
 		const newDocuments = [];
 		tokens.forEach(async (token) => {
+			//Eight spaces to the right, or to the left if that is off the map
+			const offset = canvas.grid.size * 8;
+			const {sceneRect} = canvas.dimensions;
+			let x = token.document.x + offset;
+			if (x + canvas.grid.size > sceneRect.right) {
+				x = Math.max(token.document.x - offset, sceneRect.left);
+			}
 			const newDocument = await token.actor.getTokenDocument({
-				x: token.document.x + canvas.grid.size * 8,
+				x,
 				y: token.document.y,
 				name: token.document.name,
 				flags: {fathomlessgears: {originalActor: token.actor.uuid}}
