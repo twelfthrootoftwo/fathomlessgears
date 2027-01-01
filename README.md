@@ -4,6 +4,8 @@ An in-development Foundry system for Fathomless Gears.
 
 Meant for use with Gearwright for character building.
 
+Needs Foundry v13 or v14. On Foundry v12, use release `1.1.0-rc3`.
+
 ## Installation Instructions
 
 From Foundry's Systems page, choose Install System and paste the following manifest URL into the box at the bottom:

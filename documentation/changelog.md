@@ -106,3 +106,120 @@ User testing performed on this patch!
 - Added a macro to bulk generate ballast tokens (size 1 tokens with the ballast value shown as a marker, sutable for the ballast chart)
 - Added a display of attributes to the grid HUD
 - Enriched the Remaining HP display for fish on the grid HUD (it will now also count tranq and catch counters)
+
+## Version 0.7.1
+
+- Condition timing tweaks
+- Rolltable fixes
+- History table on sheet
+
+## Version 0.8.7
+
+- Support actor data format for Gearwright 2.5+
+- Chat messages & actor sheets will format tags & conditions into tooltips that can be viewed on hover and sent to chat on click (licenced data)
+- Conditions can be dragged and dropped onto tokens
+- Ballast/non-ballast tokens will share conditions, even for unlinked actors
+- Ballast/non-ballast tokens will only draw conditions relevant to token type
+- Added Fisher History (Injury & Touch of the Deep) items
+- Added roll tables for Injury, Touch of the Deep, Meltdown (licenced data), accessible via HUD
+- Added basic actions accessible via HUD
+- Clear Conditions function removes all conditions & associated attribute modifiers, accessible via HUD
+- Restyle of actor sheets
+- Grid HUD shows fisher repairs & core integrity, and fish template & weight
+- Focused condition will clear after making a roll consuming Focused
+
+## Version 0.9.0
+
+- Added all public fisher data to native packs
+- Enforce data schemas for all actors & items
+- Added HUD actions for gear frame ability, reserve AP, calculate repair costs
+- Updated intro dialog & pre-initialise actor sheet cover
+
+## Version 0.9.2
+
+- Updated packaged data to release version
+- Fish attack rolls will now indicate crits (but will still roll location)
+- Fix ballast modifiers applying before caps (very heavy fish can now reduce their ballast)
+- Fix import of siltstalker grid
+- Fix overflowing pilot portrait
+- Format text on default action messages
+- Fix import of fishers with homebrew deep words
+
+## Version 0.10.0
+
+- Compatibility with Foundry v12, Status Icon Counters v3, and Token Action HUD v2
+
+## Version 0.10.1
+
+- Ballast tokens will copy the name of their parent token
+- Burdened & quickened icons flipped horizontally, so that the arrow is visible with the icon numbering
+- Added option to import fish name and fisher callsign as actor name when importing an actor from Gearwright
+- Fix a bug where ascended form would not grant deep words on import
+
+## Version 0.10.2
+
+- Major facelift to attack message layout, including prompt buttons for rolled tags
+- New fishers will now have tokens linked by default
+- Fix a bug where attribute labels on the actor sheet would sometimes disappear when triggering a sheet refresh
+- Fix a bug where Blind and Hover conditions would not autoformat to items
+- Fix a bug where the roll dialog would not complete with focus on an unlinked actor
+- Fix a bug where target values for Fathomless tags would incorrectly update when multiple Fathomless values are used in sequence
+
+## Version 1.0.0-rc3
+
+- Added support for labels & narrative checks
+- Grid HUD is visible from actor sidebar
+- Fisher history table can now be edited
+- Relocated hit location, meltdown, scan toggle buttons to the sheet sidebar
+- Added injury, Touch of the Deep, and repair cost buttons to fisher sheet
+- Fish that have not been scanned will have their grid HUD appear in dark mode
+- Rotated hook icons
+- Fixed initiative formula
+- Fixed a CSS conflict with Bar Brawl
+- Added "Frenzy" as an alternate spelling of Frenzied condition
+- Added a catch counter drag-and-drop to reel messages
+- Fix a bug where all users would attempt to calculate ballast when GM creates a fish
+- Chat message roll mode will now be applied to system-specific messages
+
+## Version 1.0.1-rc2
+
+- Fix a bug where conditions would not apply for non-owners
+- Fix a bug where sheet would not show updated stats if open when a condition is applied
+- Fix a bug where sheet button for scanning fish would also roll a meltdown
+- Added elevation ruler integration
+
+## Version 1.1.0-rc1
+
+- Identify items via json string keys, to allow better handling of non-alphanumeric characters in item names
+- Fix a bug where actor sheets would not close
+
+## Version 1.1.0-rc3
+
+- Fix migration of existing actors and items to string keys
+- Fix sheets not updating after an internal breaks
+
+## Unreleased
+
+Compatibility with Foundry v13 and v14. Foundry v12 is no longer supported: stay on 1.1.0-rc3.
+
+- Windows and sheets moved to ApplicationV2; `template.json` replaced with data models
+- Attribute modifiers from v12 worlds are converted when the GM first loads the world, which can take a while in a large one. Have the GM load it before any players
+- Unlinked tokens in a v12 scene that is kept in a compendium are not converted. Import the scene before updating to v13
+- Requires Token Action HUD Core 2.1 and Status Icon Counters 3.0.4 or later (3.1 on v14)
+- Movement ruler uses Foundry's own token ruler in place of the Elevation Ruler module, and counts custom Speed and conditions
+- Importing a character again keeps spent repair kits, core and marbles, with an option to refill them
+- Initiative ties count custom Speed
+- Cards can be dragged from one actor's sheet to another
+- Grid HUD follows the sidebar when it opens or closes
+- Ballast tokens are placed to the left when there is no room on the right
+- Fix a bug where dropping or breaking several internals quickly could lose modifiers
+- Fix a bug where a new actor's sheet would not open after creating it
+- Fix a bug where custom ballast was shown twice on the sheet
+- Fix a bug where a condition with no counter could turn totals into `NaN`
+- Fix a bug where overwriting a file in the .FSH Manager could drop others from its list
+- Fix a bug where locking the grid HUD with no grid on show hid every later one
+- Fix a bug where conditions changed quickly on an unlinked fish or its ballast token could be lost from both
+- Fix a bug where an unlinked fish's existing conditions were not copied to a new ballast token, and were then lost from the fish
+- Fix a bug where the grid HUD covered the scene controls in the Top Left and Bottom Left positions
+- Fix a bug where the grid HUD's text ran past its bottom edge for a fish
+- Fix a bug where removing a condition just after adding it could leave totals without the other conditions
