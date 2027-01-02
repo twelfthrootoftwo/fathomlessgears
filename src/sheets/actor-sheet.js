@@ -3,6 +3,7 @@ import {Utils} from "../utilities/utils.js";
 import {FileUploader} from "../data-files/uploader.js";
 import {populateActorFromGearwright} from "../actors/gearwright-actor.js";
 import {NarrativeRollDialog} from "../dialogs/narrative-dialog.js";
+import {BiographyDialog} from "../dialogs/biography-dialog.js";
 
 /**
  * @extends {foundry.applications.sheets.ActorSheetV2}
@@ -36,7 +37,8 @@ export class HLMActorSheet extends foundry.applications.api.HandlebarsApplicatio
 			injury: HLMActorSheet.#onRollInjury,
 			touch: HLMActorSheet.#onRollTouch,
 			repairs: HLMActorSheet.#onCalculateRepairs,
-			switchTab: HLMActorSheet.#onSwitchTab
+			switchTab: HLMActorSheet.#onSwitchTab,
+			editBiography: HLMActorSheet.#onEditBiography
 		}
 	};
 
@@ -221,11 +223,6 @@ export class HLMActorSheet extends foundry.applications.api.HandlebarsApplicatio
 	/** @inheritdoc */
 	_onRender(context, options) {
 		super._onRender(context, options);
-
-		//The template's own <form> wrapper (and its autocomplete="off") was removed since
-		//ApplicationV2 supplies the form itself via `tag: "form"` - restore the attribute
-		//on that real form element instead.
-		this.form.autocomplete = "off";
 
 		//Add classes to attribute boxes with special properties
 		Object.keys(this.actor.system.attributes).forEach((key) => {
@@ -525,6 +522,21 @@ export class HLMActorSheet extends foundry.applications.api.HandlebarsApplicatio
 		event.target
 			.closest(".history-table-holder")
 			.classList.toggle("editing");
+	}
+
+	static #onEditBiography() {
+		BiographyDialog.open(this.actor);
+	}
+
+	/**
+	 * Core looks for the editor around the secret, but the biography is shown without one.
+	 * @inheritdoc
+	 */
+	_onRevealSecret(event) {
+		const biography = event.target.toggleRevealed(
+			this.actor.system.biography
+		);
+		this.actor.update({"system.biography": biography});
 	}
 
 	static #onSwitchTab(_event, target) {

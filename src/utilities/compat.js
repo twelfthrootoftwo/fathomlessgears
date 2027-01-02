@@ -52,8 +52,9 @@ export function loadTemplates(...args) {
  * temporary-duration effect (`Actor#temporaryEffects`). v14 adds `showIcon` (see
  * `CONST.ACTIVE_EFFECT_SHOW_ICON`) and core filters `Actor#appliedEffects` by it instead -
  * `ALWAYS` always shows, `NEVER` never shows, and `CONDITIONAL` (the default) shows only
- * for effects that are temporary or carry at least one status. We feature-detect on the
- * CONST existing rather than branching on version number.
+ * for effects with a duration. Conditions are `ALWAYS`: core sets that on effects made from
+ * a status, and on existing ones when a world moves to v14. We feature-detect on the CONST
+ * existing rather than branching on version number.
  * @param {foundry.canvas.placeables.Token} token The token whose actor's effects to list
  * @returns {foundry.documents.ActiveEffect[]} The effects core would consider drawing
  */
@@ -69,7 +70,7 @@ export function getTokenEffectsToDraw(token) {
 	return actor.appliedEffects.filter((effect) => {
 		if (effect.showIcon === showIcon.ALWAYS) return true;
 		if (effect.showIcon === showIcon.CONDITIONAL) {
-			return effect.isTemporary || effect.statuses.size > 0;
+			return effect.isTemporary;
 		}
 		return false;
 	});

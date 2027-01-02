@@ -227,3 +227,19 @@ input:checked + .slider:before {
 		}
 	}
 }
+
+.biography-dialog {
+	& .window-content > *,
+	& .biography-dialog-body {
+		display: flex;
+		flex-direction: column;
+		flex: 1;
+		min-height: 0;
+		gap: 6px;
+	}
+
+	& prose-mirror {
+		flex: 1;
+		min-height: 0;
+	}
+}

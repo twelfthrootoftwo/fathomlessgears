@@ -424,12 +424,19 @@
 						min-width: 300px;
 					}
 
-					& .editor {
-						min-height: 100px;
-						height: 100%;
+					& .edit-biography {
+						float: right;
+						width: auto;
+						height: auto;
+						min-height: 0;
+						padding: 0 2px;
+						border: none;
+						background: none;
+						color: inherit;
+						line-height: 1;
 					}
 
-					& .editor-content {
+					& .biography {
 						min-height: 100px;
 						height: 100%;
 					}

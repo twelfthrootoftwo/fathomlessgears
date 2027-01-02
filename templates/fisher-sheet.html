@@ -73,9 +73,19 @@
                                         />
                                     </div>
                                     <div class="holder">
-                                        <h3 class="description-header full-width">Description</h3>
-                                        {{editor actor.system.biography target="system.biography"
-                                        button=true owner=owner editable=editable}}
+                                        <h3 class="description-header full-width">
+                                            Description
+                                            {{#if editable}}
+                                            <button
+                                                type="button"
+                                                class="edit-biography"
+                                                data-action="editBiography"
+                                                data-tooltip="{{localize "BIOGRAPHY.edit"}}"
+                                                aria-label="{{localize "BIOGRAPHY.edit"}}"
+                                            ><i class="fa-solid fa-pen-to-square"></i></button>
+                                            {{/if}}
+                                        </h3>
+                                        <div class="biography">{{{biographyHTML}}}</div>
                                     </div>
                                 </div>
                             </div>

@@ -162,6 +162,16 @@
 	"MESSAGE.resupply": "Rearm & Resupply",
 	"MESSAGE.repairCost": "_ACTOR_NAME_'s repair costs",
 
+	"BIOGRAPHY.title": "{name}: Description",
+	"BIOGRAPHY.edit": "Edit description",
+	"BIOGRAPHY.save": "Save and close",
+	"BIOGRAPHY.conflict": "This description was changed elsewhere while you were editing it. Which version do you want to keep?",
+	"BIOGRAPHY.mine": "Keep mine",
+	"BIOGRAPHY.theirs": "Keep theirs",
+	"BIOGRAPHY.failed": "Your changes could not be saved. Go back to copy your text or try again, or close the editor and lose them.",
+	"BIOGRAPHY.discard": "Lose my changes",
+	"BIOGRAPHY.back": "Back to editor",
+
 	"INTRO.title": "Fathomess Foundry",
 	"INTRO.header": "Welcome to Fathomess Foundry!",
 	"INTRO.main": "This Foundry system is designed to integrate with Gearwright's .fsh data files. If you have purchased a copy of the game, you can upload NPC data from the .FSH Manager.",

@@ -210,6 +210,7 @@ Compatibility with Foundry v13 and v14. Foundry v12 is no longer supported: stay
 - Importing a character again keeps spent repair kits, core and marbles, with an option to refill them
 - Initiative ties count custom Speed
 - Cards can be dragged from one actor's sheet to another
+- A fisher's description is edited in its own window, and its secret sections are hidden from players who do not own it
 - Grid HUD follows the sidebar when it opens or closes
 - Ballast tokens are placed to the left when there is no room on the right
 - Fix a bug where dropping or breaking several internals quickly could lose modifiers
